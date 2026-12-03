@@ -27,6 +27,7 @@ type KeyMap struct {
 	Actions     key.Binding // one entry point for every admin action (v3)
 	Edit        key.Binding
 	Datadog     key.Binding // open the selection's logs in Datadog (browser)
+	Copy        key.Binding // copy palette: names, YAML, kubectl, tables (OSC 52)
 	SearchNext  key.Binding
 	SearchPrev  key.Binding
 	Recall      key.Binding // in a '/' field: accept the faint last query
@@ -78,6 +79,7 @@ func Default() KeyMap {
 		Actions:    key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "actions (admin)")),
 		Edit:       key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "edit yaml")),
 		Datadog:    key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "logs in Datadog")),
+		Copy:       key.NewBinding(key.WithKeys("Y"), key.WithHelp("Y", "copy")),
 		SearchNext: key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "next match")),
 		SearchPrev: key.NewBinding(key.WithKeys("N"), key.WithHelp("N", "previous match")),
 		Mark:       key.NewBinding(key.WithKeys("space"), key.WithHelp("space", "mark")),
@@ -129,6 +131,6 @@ func (k KeyMap) FullHelp() [][]key.Binding {
 		{k.Kind, k.Namespace, k.Context, k.Values, k.Reveal, k.Pause, k.WarnOnly},
 		{k.Scale, k.Wrap, k.ScrollLeft, k.ScrollRight, k.ClearLogs, k.Separator},
 		{k.Previous, k.Timestamps, k.SaveLogs},
-		{k.Mouse, k.Help, k.Quit},
+		{k.Mouse, k.Copy, k.Help, k.Quit},
 	}
 }
