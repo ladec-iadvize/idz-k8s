@@ -46,6 +46,9 @@ type KeyMap struct {
 	Separator   key.Binding // logs: mark the current point in the stream
 	ScrollLeft  key.Binding // logs: shift the view sideways
 	ScrollRight key.Binding
+	Previous    key.Binding // logs: the previous terminated instance (kubectl's --previous)
+	Timestamps  key.Binding // logs: show/hide the API's timestamps ('T' next to 't', the time window)
+	SaveLogs    key.Binding // logs: write the buffer to a file
 	Mouse       key.Binding
 	Kind        key.Binding
 	Namespace   key.Binding
@@ -96,6 +99,9 @@ func Default() KeyMap {
 		Separator:   key.NewBinding(key.WithKeys("M"), key.WithHelp("M", "insert separator")),
 		ScrollLeft:  key.NewBinding(key.WithKeys("left"), key.WithHelp("←", "scroll left")),
 		ScrollRight: key.NewBinding(key.WithKeys("right"), key.WithHelp("→", "scroll right")),
+		Previous:    key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "previous instance")),
+		Timestamps:  key.NewBinding(key.WithKeys("T"), key.WithHelp("T", "timestamps")),
+		SaveLogs:    key.NewBinding(key.WithKeys("ctrl+s"), key.WithHelp("ctrl+s", "save logs")),
 		Recall:      key.NewBinding(key.WithKeys("tab", "right"), key.WithHelp("tab/→", "recall last query (in '/')")),
 		Mouse:       key.NewBinding(key.WithKeys("m"), key.WithHelp("m", "mouse on/off (copy text)")),
 		Kind:        key.NewBinding(key.WithKeys("k"), key.WithHelp("k", "kind")),
@@ -122,6 +128,7 @@ func (k KeyMap) FullHelp() [][]key.Binding {
 		{k.Sort, k.SortDir, k.Columns, k.Views, k.ResetView},
 		{k.Kind, k.Namespace, k.Context, k.Values, k.Reveal, k.Pause, k.WarnOnly},
 		{k.Scale, k.Wrap, k.ScrollLeft, k.ScrollRight, k.ClearLogs, k.Separator},
+		{k.Previous, k.Timestamps, k.SaveLogs},
 		{k.Mouse, k.Help, k.Quit},
 	}
 }

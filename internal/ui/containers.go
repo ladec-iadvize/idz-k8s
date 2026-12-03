@@ -180,7 +180,7 @@ func (m Model) openContainerLogs() (tea.Model, tea.Cmd) {
 		m.logCancel()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	m.logCh = m.client.StreamPodLogs(ctx, pod.Namespace, pod.Name, c.Name, 200, true)
+	m.logCh = m.beginLogs(ctx, logTarget{namespace: pod.Namespace, pod: pod.Name, container: c.Name})
 	m.logCancel = cancel
 	m.logBuf = nil
 	m.logPaused = false

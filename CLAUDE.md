@@ -311,6 +311,53 @@ request 2026-11-09). Never pre-fill the field with the previous term — it
 forced erasing before typing a new one. Any new '/' input gets a
 `recallSlot` and passes its ghost to `inputModal`.
 
+## Logs: previous instance, timestamps, window, severity, save (FR-042)
+
+`internal/ui/logsplus.go` holds the state (`m.logx`) and `internal/kube/logs.go`
+the options. Traps:
+
+- **A stream is described by `logTarget` and reloaded in place.** `p` and `t`
+  cancel it and start another (`restartLogs`). Every read (`nextLogLine`)
+  carries the stream's generation and `onLogBatch` drops a batch of another
+  generation: without it, lines of the old stream land in the new buffer and
+  two readers end up on one channel. Never read `m.logCh` outside
+  `nextLogLine`.
+- **Timestamps are always asked for** and parsed out of the text by the kube
+  layer (`LogLine.Time`). `T` only changes what `logLineView` draws. Never
+  make it restart the stream, and never put the stamp back into `logBuf`.
+- **`logBuf` stays a `[]string`; what the view knows about a line lives in
+  the parallel `m.logx.meta`** (time, level, pod-prefix length, note). Append
+  through `appendLog` so both are trimmed together; `ctrl+l` clears both.
+- **Lines are read in batches** (up to 500, 20 ms): one render per batch. A
+  render per line made loading a 5,000-line window quadratic.
+- **No previous instance is a state, not an error.** The kube layer reads
+  `status.lastState.terminated` first (`PodPreviousInstance`): a known "none"
+  sends `NoPrevious` and makes no log request, so the running instance's
+  lines can never be shown in its place. When the status cannot tell (no
+  container named on a multi-container pod), the log request goes out and the
+  API's answer is shown. In a merged view each pod answers for itself and
+  gets a note line (`meta.note`), which is not counted as a log line.
+- **Severity is declared, never guessed** (`model.DetectLogLevel`): a JSON or
+  logfmt level field, the klog header, the Go crash header, or a level token
+  in the preamble before the message. The first level wins, so an INFO line
+  quoting an ERROR stays plain. A new format goes in with table cases in
+  `tests/unit/loglevel_test.go`, including the lines it must NOT color.
+- **Color goes on the text only, after the pod prefix** (`theme.LogLine`), and
+  the text is never changed (no marker glyph): it reads the same without
+  color. A line the application colored itself is left alone. A folded line
+  goes through `reopenSGR` so each fragment opens and closes its own style.
+- **The chip line above the viewport is one body row** (`logsHeaderH`): the
+  viewport is `bodyH-1` high and the chips sit at `viewportTopY`. Chips come
+  first on the line so a narrow terminal cuts the counts, not the controls.
+- **A time window is bounded by the buffer**: the API is asked for the last
+  5,000 lines of a pod, 500 per pod in a merged view. The header dates the
+  oldest line loaded ("since 10:42:07") so the real reach of the view is
+  visible, and says "oldest dropped" once live lines push older ones out.
+  Never present a window as complete when it is not.
+- **Saving writes the lines as displayed, whole**: the fold and the sideways
+  shift are not applied. The file is created with `O_EXCL` and mode 0600 and
+  never replaces another.
+
 ## Datadog logs link ('D') — owner request 2026-09-04 (FR-039)
 
 `D` (list + containers view) and `datadog`/`datadog-parent` in the 'a'

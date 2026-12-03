@@ -30,7 +30,7 @@ func (m *Model) clearLogs() {
 		m.statusMsg = "logs already empty — streaming continues"
 		return
 	}
-	m.logBuf = nil
+	m.logBuf, m.logx.meta, m.logx.trimmed = nil, nil, false
 	m.logHOffset = 0
 	m.renderLogs()
 	m.logsView.GotoTop()
@@ -39,10 +39,7 @@ func (m *Model) clearLogs() {
 
 // markLogs appends a timestamped separator at the current tail.
 func (m *Model) markLogs() {
-	m.logBuf = append(m.logBuf, logSepPrefix+time.Now().Format("15:04:05"))
-	if len(m.logBuf) > logBufMax {
-		m.logBuf = m.logBuf[len(m.logBuf)-logBufMax:]
-	}
+	m.appendLog(logSepPrefix+time.Now().Format("15:04:05"), logMeta{})
 	m.renderLogs()
 	if !m.logPaused {
 		m.logsView.GotoBottom()
@@ -66,8 +63,10 @@ func (m *Model) renderSeparator(line string, w int) string {
 // on each toggle — the buffer stays the single source of truth (never the
 // rendered View, CLAUDE.md).
 func (m *Model) renderLogs() {
+	m.syncLogMeta()
+	m.logx.lines, m.logx.oldest = 0, time.Time{}
 	if len(m.logBuf) == 0 {
-		m.setContent(screenLogs, "waiting for logs…")
+		m.setContent(screenLogs, m.logsEmptyNote())
 		return
 	}
 	w := m.width
@@ -75,14 +74,25 @@ func (m *Model) renderLogs() {
 		w = 20
 	}
 	out := make([]string, 0, len(m.logBuf))
-	for _, l := range m.logBuf {
-		switch {
-		case strings.HasPrefix(l, logSepPrefix):
+	for i, l := range m.logBuf {
+		if strings.HasPrefix(l, logSepPrefix) {
 			out = append(out, m.renderSeparator(l, w))
+			continue
+		}
+		if meta := m.logx.meta[i]; !meta.note {
+			m.logx.lines++
+			if !meta.at.IsZero() && (m.logx.oldest.IsZero() || meta.at.Before(m.logx.oldest)) {
+				m.logx.oldest = meta.at
+			}
+		}
+		// The line as displayed: timestamp, pod prefix, severity color
+		// (FR-042). Folding and shifting work on that, ANSI-aware.
+		l = m.logLineView(i)
+		switch {
 		case m.logWrap:
 			// Word-aware, ANSI-safe hard wrap: the viewport never soft-wraps
 			// on its own (that would desync every line count).
-			out = append(out, strings.Split(xansi.Wrap(l, w, ""), "\n")...)
+			out = append(out, reopenSGR(strings.Split(xansi.Wrap(l, w, ""), "\n"))...)
 		case m.logHOffset > 0:
 			out = append(out, xansi.TruncateLeft(l, m.logHOffset, ""))
 		default:
@@ -95,12 +105,15 @@ func (m *Model) renderLogs() {
 // logMaxWidth is the widest buffered line (display cells), used to clamp the
 // horizontal offset so ←/→ can never scroll past the content.
 func (m *Model) logMaxWidth() int {
-	maxW := 0
+	maxW, stamp := 0, 0
+	if m.logx.stamps {
+		stamp = logStampWidth() + 1
+	}
 	for _, l := range m.logBuf {
 		if strings.HasPrefix(l, logSepPrefix) {
 			continue // a separator is drawn to the view width, never scrolled
 		}
-		if w := xansi.StringWidth(l); w > maxW {
+		if w := xansi.StringWidth(l) + stamp; w > maxW {
 			maxW = w
 		}
 	}

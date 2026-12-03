@@ -467,6 +467,12 @@ Task: "TUI launch→list→detail→logs + secret masking in tests/tui/inspect_t
 - [ ] T116 Sweep every view against the consistency invariant (owner directive 2026-07-09): '/' filter/search semantics, s/S + header-click sort, marks scoping, Esc clear-then-back, empty states, gauges/verdict language, palette-only analysis views — REPORT inconsistencies to the owner (fixes are follow-up PRs)
 - [ ] T117 Groom the feature backlog: review shipped stories vs. daily usage, propose the next feature batch to the owner (spec candidates only — commitments go through /speckit-specify)
 
+### Phase: Logs of the previous instance, timestamps, time window, severity, save (FR-042, owner batch 2026-12-03)
+
+- [x] T124 Kube layer (`internal/kube/logs.go`): `LogOptions` (previous, timestamps, since, tail) behind `StreamPodLogsWith`/`StreamWorkloadLogsWith`; the API timestamp is parsed into `LogLine.Time` and cut from the text; the previous instance is announced from `status.lastState.terminated` (`PodPreviousInstance`) — a pod without one answers `NoPrevious` and no log request is made, per pod in a merged stream; `model.DetectLogLevel` (JSON/logfmt level field, klog header, Go crash header, level token in the preamble — never the message)
+- [x] T125 UI (`internal/ui/logsplus.go`, hooks in `logsview.go`): `p` previous instance, `T` timestamps at render time, `t` time window (5m/15m/1h/all) reloading the stream, severity colors through `theme.LogLine`, `ctrl+s` save to file; a clickable chip line above the viewport (instance, window, timestamps, lines loaded and since when); batched reads tagged with a stream generation so a reload never mixes two streams; empty states that say why
+- [x] T126 [P] Tests and docs: level detection table (`tests/unit/loglevel_test.go`), options reaching the API and per-pod previous instance on the fakes (`tests/integration/logs_test.go`), timestamp split (`internal/kube/logs_test.go`), UI flows, chip geometry, fold/shift with colors, save and its failure (`internal/ui/logsplus_test.go`); README, keybindings and data-sources contracts, CLAUDE.md
+
 ### Phase: CRD printer columns and kubectl-wide columns for more built-ins (FR-047, US1)
 
 - [x] T139 [US1] Data: `kube.Client.PrinterColumns` reads the served version's `additionalPrinterColumns` from the CRD, one GET per type and per client (forbidden / not found remembered as "no columns", any other error retried on the next list); `kube.PrinterColumnEval` evaluates the JSONPath with client-go (`internal/kube/printcols.go`, `model.PrinterColumn`)

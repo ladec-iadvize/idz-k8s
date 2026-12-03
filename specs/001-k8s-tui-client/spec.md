@@ -499,6 +499,38 @@ With neither list set, every flow behaves as before.
 
 ---
 
+### User Story - Read what a crashed instance printed (Priority: P2) *(FR-042, owner batch 2026-12-03)*
+
+A container restarted. The first question is what the instance that died
+printed, and when. From the logs view the operator switches to the previous
+terminated instance, shows the timestamps, narrows the stream to the last few
+minutes, spots the warning and error lines by their color, and saves what is
+on screen to a file to attach to a ticket — without leaving the tool for
+`kubectl logs --previous`.
+
+**Why this priority**: The live tail answers "what is it doing now". After a
+crash the answer is in the instance that no longer runs, and reading it is the
+daily reason to leave the tool.
+
+**Independent Test**: Open the logs of a pod whose container restarted, press
+`p` and confirm the header names the previous instance and why it ended; on a
+pod that never restarted, confirm an explicit "no previous instance" and no
+line from the running instance. Toggle the timestamps and confirm the stream
+is not reloaded. Save the buffer and confirm the file holds what is displayed,
+without color codes.
+
+**Acceptance Scenarios**:
+
+1. **Given** the logs of a container that already terminated once, **When** the operator asks for the previous instance, **Then** that instance's logs replace the live ones and the header says which instance is shown and why and when it ended, as the API reports it.
+2. **Given** a container that never terminated, **When** the operator asks for the previous instance, **Then** the view states that there is none — it never stays blank and never shows the running instance's lines in its place.
+3. **Given** a workload's merged logs, **When** the operator asks for the previous instance, **Then** each pod answers for itself: pods with a terminated instance give its logs, every other pod is named as having no previous instance, and the header counts both.
+4. **Given** any log stream, **When** the operator shows or hides the timestamps, **Then** the display changes at once and the stream is not reloaded.
+5. **Given** any log stream, **When** the operator cycles the time window (5m / 15m / 1h / all), **Then** the stream reloads from that point and the header shows the active window, the number of lines loaded and the time of the oldest one.
+6. **Given** lines that declare a warning or error level (a level token before the message, or a JSON/logfmt level field), **Then** they take the warning/error color; a line that only mentions such a word in its message is left as it is, and the text of a line is never altered.
+7. **Given** a non-empty log buffer, **When** the operator saves it, **Then** a file named after the namespace, the object and the time is created in the current directory, holding the lines as displayed without color codes, and the status line shows its path; a write failure is reported as such and an existing file is never overwritten.
+
+---
+
 ### Edge Cases
 
 - What happens when the cluster is unreachable or the connection drops mid-session? Clear connection status; recover/reconnect without crashing.
@@ -517,6 +549,9 @@ With neither list set, every flow behaves as before.
 - What do `h` and `l` do where there is a left and a right (logs, column chooser)? They scroll or reorder there, and `Esc`/`Enter` remain the way back and the way in.
 - What does `l` do on a confirmation modal in vim mode? Nothing: only `Enter` confirms a mutation.
 - What happens on the topology heatmap when a node's pressure cannot be computed (no metrics)? The node is shown with its requests-based state and an explicit "usage unavailable" — never an estimated color.
+- What happens when the previous instance is asked for and the pod's status cannot tell whether one exists (no container named on a multi-container pod, pod read denied)? The log request is made anyway and the API's own answer — logs or error — is shown; the tool claims nothing about the instance.
+- What happens when a time window or a previous instance holds more lines than the buffer? Only the most recent lines are loaded, and the header gives the time of the oldest one, so the operator sees how far back the view really goes; when live lines later push older ones out of the buffer, the header says that the oldest were dropped. The window is never presented as complete when it is not.
+- What happens when a log line was already colored by the application? It is displayed as it came; the tool adds no color of its own on top.
 
 ## Requirements *(mandatory)*
 
@@ -561,6 +596,7 @@ With neither list set, every flow behaves as before.
 - **FR-037** *(v3.11, owner request 2026-08-27)*: The operator MUST be able to mark several rows and act on them at once. Marks scope the analysis views, and marked workloads get bulk admin actions (delete, rolling restart, scale) in the actions palette under the FR-012 contract: at most one value prompt for the whole batch — pre-filled only when every target already agrees on the value, otherwise empty — then ONE confirmation step naming every target, then one API call per object. Partial failures MUST be reported per target (never a blanket success), and a fully successful bulk action consumes the marks.
 - **FR-038** *(owner request 2026-09-04; `--vim` flag, `vim: true` in the config file)*: The client MUST offer a full vim keymap — hjkl navigation (including l = open/right and h = back), gg/G top/bottom, half- and full-page motions — active ONLY when the tool is launched with a dedicated option; without it, the default bindings are exactly unchanged. Every action displaced by a vim motion keeps an explicit alternative in vim mode (no capability lost in either keymap), the help overlay always reflects the ACTIVE keymap (FR-010), and every binding in both keymaps carries help text. Using vim as the external editor for the edit flow MUST work (suspend/resume of the interface). The motions MUST apply to every navigable surface (lists, tables, content views, logs, and a picker's list where they do not break typing); in every typing mode the vim letters MUST remain text, and no vim key may confirm a mutation (FR-012).
 - **FR-039** *(vNext, owner request 2026-09-04)*: The client MUST provide a deep-link to the operator's external log platform (Datadog): a shortcut and an actions-palette entry that open the OS browser on the platform's log view scoped to the current selection (pod, or workload/namespace level). The destination site and the query template MUST be configurable in the config file (sensible defaults provided). The tool only hands a URL to the browser — it MUST NOT send any data to the platform or proxy its content. When no valid link can be built (unset config, unresolvable selection), the client states it explicitly and never opens a guessed URL.
+- **FR-042** *(owner batch 2026-12-03, extends FR-005 and FR-034)*: From the logs view the operator MUST be able to (a) read the logs of the PREVIOUS terminated instance of the container, with an explicit state when there is none and a header that says which instance is shown; in a merged workload view each pod answers for itself and the pods without a previous instance are named; (b) show or hide the API's timestamp of each line without reloading the stream; (c) restrict the stream to a time window (5m / 15m / 1h / all), which reloads it from that point, the header showing the active window and how far back the loaded lines go; (d) see the lines that DECLARE a warning or error level in the corresponding color — detection reads only a level token ahead of the message or a JSON/logfmt level field, never the message itself, never alters the text, and leaves lines readable without color; (e) save the buffer as displayed, without color codes, to a file named after the namespace, the object and the time in the current directory, with the path shown and any write failure reported explicitly. Wrap, sideways scroll, separators, clear, pause and search keep working on all of it.
 - **FR-047** *(owner batch 2026-12-03)*: The list of a custom resource MUST show the printer columns its CustomResourceDefinition declares for the served version, as `kubectl get` does: priority 0 columns by default, priority > 0 columns (kubectl's `-o wide`) available in the column chooser. `date` columns render as an age and sort by the real instant, `integer` and `number` columns sort by value, every cell is filterable like any visible cell, and a value absent from an object renders as an explicit "-" (FR-021). The definition is read once per type and per cluster connection, never per row or per frame. When it cannot be read (forbidden, aggregated API without a CRD) or declares no column, the list keeps the generic columns. Built-in kinds that only had the generic columns (StatefulSet, DaemonSet, ReplicaSet, PodDisruptionBudget, ServiceAccount, StorageClass, NetworkPolicy, EndpointSlice, Event, RoleBinding and ClusterRoleBinding, IngressClass, PriorityClass) get the columns of `kubectl get -o wide`; whatever kubectl does not print by default stays off until chosen. Saved view prefs keep their semantics (FR-025): columns new to a type appear next to a saved arrangement, and custom label and field columns keep working beside them.
 
 - **FR-048**: The operator MUST be able to declare, by glob on the kube context name, which contexts are **protected** and which are **read-only**, and to start a whole session read-only with a launch flag. Both lists are optional; without them nothing changes. (a) A protected context MUST be distinguishable at all times in the header by a treatment that does not rely on color, without adding a header line. Every confirmation modal and value prompt names the context. Destructive actions — delete, bulk delete, Helm uninstall, scale to 0 — MUST require typing the target's name, or the number of targets for a bulk action, before the confirmation is accepted; other mutations keep the FR-012 confirmation. (b) In read-only, every mutating action MUST be refused before any call to the cluster, with a message naming the reason (the flag or the matching glob); the actions palette keeps listing them, marked unavailable. Port-forward stays available (the cluster is not modified); shell is refused (it can modify anything from inside). (c) Every admin action MUST be classified as read, mutating or destructive; an unclassified action is handled as destructive and refused in read-only, and the classification is test-enforced so a new action cannot ship without one. A malformed glob matches every context: a typo fails towards more protection.
@@ -610,6 +646,7 @@ With neither list set, every flow behaves as before.
 - **SC-022** *(FR-038)*: With the vim option, 100% of the capabilities reachable in the default keymap remain reachable, and every binding of the active keymap appears in the help overlay; without the option, the default keymap is byte-for-byte unchanged (regression-tested).
 - **SC-023** *(vNext)*: On a 100+ node cluster, the topology overview fits the screen without scrolling through pod walls, and the operator reaches any node's pod detail in ≤ 2 interactions with no perceptible freeze (SC-005 scale).
 - **SC-024** *(vNext)*: From a selected pod, the operator reaches the correctly-scoped external log view in 1 interaction; in 100% of unconfigured/unresolvable cases the tool states why instead of opening a wrong URL; the tool itself performs zero network calls to the log platform.
+- **SC-031** *(owner batch 2026-12-03)*: From the logs of a restarted container, the operator reads what the previous instance printed in 1 interaction; in 100% of cases where no previous instance exists the view says so and shows no line of the running instance; toggling timestamps never reloads the stream; 0 lines are colored for a level word that appears only inside their message; a saved file contains 0 terminal color codes and never replaces an existing file.
 - **SC-036**: For a custom resource whose CRD declares printer columns, 100% of its priority 0 columns are visible in the list with no configuration, for exactly one CRD read per type and per cluster connection; in 100% of the cases where the CRD cannot be read, the objects are still listed with the generic columns; a list of 5,000 custom objects still sorts and filters with no perceptible delay (SC-005 scale).
 
 - **SC-038**: On a protected context, 100% of destructive actions require the typed name (or count) before any call; in read-only, 100% of mutating actions are refused with zero calls to the cluster and a stated reason; an admin action without a class fails the test suite. With neither list set and no flag, every confirmation flow is unchanged.

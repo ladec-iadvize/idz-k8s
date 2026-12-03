@@ -194,6 +194,9 @@ func (m Model) handleScrollKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// stops being yanked to the bottom; End resumes at the tail (FR-005).
 	// 'w' folds long lines, ←/→ shift the view sideways (owner request
 	// 2026-08-03) — both re-render from the buffer, never from the View.
+	if mi, c, handled := m.handleLogsPlusKey(msg); handled {
+		return mi, c
+	}
 	switch {
 	case hit(msg, m.keys.Wrap):
 		m.toggleLogWrap()
@@ -375,7 +378,7 @@ func (m Model) openLogs() (tea.Model, tea.Cmd) {
 
 	switch {
 	case strings.EqualFold(m.curType.Kind, "Pod"):
-		m.logCh = m.client.StreamPodLogs(ctx, obj.Namespace, obj.Name, "", 200, true)
+		m.logCh = m.beginLogs(ctx, logTarget{namespace: obj.Namespace, pod: obj.Name})
 		m.statusMsg = "logs: " + obj.Name
 	default:
 		// Workloads: merge the logs of every pod the selector owns (FR-034).
@@ -385,7 +388,7 @@ func (m Model) openLogs() (tea.Model, tea.Cmd) {
 			m.statusMsg = "logs are available on pods and workloads with a selector"
 			return m, nil
 		}
-		m.logCh = m.client.StreamWorkloadLogs(ctx, obj.Namespace, sel, 100, true)
+		m.logCh = m.beginLogs(ctx, logTarget{namespace: obj.Namespace, selector: sel, kind: m.curType.Kind, name: obj.Name})
 		m.statusMsg = "merged logs: " + m.curType.Kind + "/" + obj.Name + " (one prefix per pod)"
 	}
 
@@ -396,15 +399,4 @@ func (m Model) openLogs() (tea.Model, tea.Cmd) {
 	m.screen = screenLogs
 	m.layout()
 	return m, m.nextLogLine()
-}
-
-func (m Model) nextLogLine() tea.Cmd {
-	ch := m.logCh
-	return func() tea.Msg {
-		line, ok := <-ch
-		if !ok {
-			return logLineMsg{Done: true}
-		}
-		return logLineMsg(line)
-	}
 }
