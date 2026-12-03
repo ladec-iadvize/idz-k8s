@@ -13,6 +13,7 @@ schemaVersion: 1                 # int, required
 refreshIntervalSeconds: 5        # int >= 1; invalid → 5 (FR-006)
 prometheusURL: http://prometheus.monitoring:9090   # single metrics source (D5); unset → metrics "unavailable"
 theme: auto                      # "auto" | "dark" | "light" | "none"
+vim: false                       # true = vim keymap (FR-038), read at startup; omitted when false
 lastContext: prod-eu             # string, optional convenience
 lastNamespace: ""                # "" = all namespaces
 lastType: apps/v1/deployments    # resource type key restored at startup
@@ -54,6 +55,7 @@ savedViews:                      # named arrangements (US8)
 | `theme` | one of enum | unknown → `auto` |
 | `lastContext` | string | unresolved at runtime → fall back to kubeconfig current-context |
 | `protectedContexts`, `readOnlyContexts` | list of globs on the context name: `*`, `?`, `[…]`, anchored, case-sensitive; `*` also crosses `/` (EKS ARN context names). A single scalar is read as a one-item list; blank items are dropped | absent/empty → no context is protected or read-only. A malformed glob matches EVERY context (a typo fails towards more protection) and the refusal message names it. Anything but a list or a scalar → the file does not parse (see Load/save) |
+| `vim` | bool | not a bool → the file does not parse → defaults (vim off). Read at startup only; `--vim`/`--vim=false` wins for the run |
 | `datadog.site` | Datadog site host (`datadoghq.eu`, `us5.datadoghq.com`…) or `off` | not a site → explicit message on use, no link |
 | `datadog.window` | Go duration or `Nd`, > 0 | invalid → explicit message on use, no link; unset → 1h |
 | `datadog.*Query` | template; placeholders `{namespace}` `{pod}` `{name}` `{kind}` `{context}` `{owner}` | unknown/empty placeholder → explicit message on use, no link. Defaults stay in code (not written to the file) |

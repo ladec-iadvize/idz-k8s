@@ -28,8 +28,7 @@ records the interaction rules and the stable core bindings, not every key.
 | `Enter` | Drill DOWN one level of the resource chain (v3.5, FR-026); kinds outside the chain open the YAML detail | double-click / click "open" |
 | `Esc` | Pop exactly one drill level (restores namespace scope when the drill moved it) | click breadcrumb |
 | `Space` | Mark/unmark the row — marks scope analysis views and are the target of bulk actions (FR-037) | click mark cell |
-| `l` | Logs (single pod) | click "logs" |
-| `L` | Merged logs across a workload's pods (FR-034) | click "all logs" |
+| `l` | Logs: a pod's, or merged across a workload's pods (FR-034). `L` in vim mode | click "logs" |
 | `D` | Open the selection's logs in Datadog (browser) — pod, workload or namespace scope; list and containers view; also `datadog`/`datadog-parent` in the `a` palette (FR-039). Read-only: a URL, zero calls to Datadog | — |
 
 ## Admin (v3 — every action confirmed, FR-012)
@@ -55,6 +54,35 @@ records the interaction rules and the stable core bindings, not every key.
 | Key | Action |
 |-----|--------|
 | `t` | Cycle the time scale (5m/15m/1h/6h/24h/all) — filters AND rescales, counts visible |
+
+## Vim mode (`--vim` or `vim: true`, FR-038)
+
+Off by default: without the option every binding above is unchanged
+(SC-022). With it, the motions below work next to the keys they stand for,
+which keep working.
+
+| Key | Action | Stands for |
+|-----|--------|------------|
+| `j` / `k` | Down / up | `↓` / `↑` |
+| `l` | Open. In the logs and the column chooser: right (scroll, reorder) | `Enter` / `→` |
+| `h` | Back, clear-then-back like `Esc`. In the logs and the column chooser: left | `Esc` / `←` |
+| `gg` / `G` | Top / bottom. The second `g` must follow within 1 s; any other key cancels the first | `Home` / `End` |
+| `ctrl+d` / `ctrl+u` | Half a page down / up | — |
+| `ctrl+f` / `ctrl+b` | A page down / up | `PgDn` / `PgUp` |
+| `L` | Logs (displaced from `l`) | — |
+| `K` | Events timeline: kind picker (displaced from `k`) | — |
+
+- Surfaces: lists, tables and content views take every motion. Views that
+  carry a selection (events, failures, posture, topology, Helm detail) move it
+  on `j`/`k` and scroll their content on the other motions. The logs pause the
+  follow on every upward motion and resume on `G`.
+- Typing wins: in a filter, a search, a prompt or a type-to-filter picker the
+  letters are text. Only the `ctrl` motions move a picker's list. The column
+  chooser has no typing, so the letters are motions there.
+- The confirmation modal answers to `Enter` and `Esc` only: `l` never
+  confirms a mutation.
+- The footer and the `?` overlay show the vim labels (`l/Enter open`), per
+  surface: a picker shows `↑`/`↓`, the logs show `h/←` and `l/→`.
 
 ## Context & namespace
 
@@ -100,7 +128,8 @@ in the local config file and tolerate invalid entries (FR-025).
 
 - No binding maps to an exotic/hard-to-reach-only combination (FR-009).
 - *(v3)* No key performs a mutation DIRECTLY: every mutating flow passes through a confirmation modal or value prompt before any API call (FR-012 v3, SC-006 — test-enforced).
-- Typing modes (picker, filter, prompts) swallow keys before global shortcuts.
+- Typing modes (picker, filter, prompts) swallow keys before global shortcuts,
+  and before the vim motions in vim mode.
 - Secret reveal is an explicit key on a masked field (masked by default, no extra
   gate) — FR-015.
 - The help overlay lists exactly the bindings active in the current view, generated

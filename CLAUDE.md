@@ -367,6 +367,37 @@ hide them.
 - Shell is `classMutating` (anything can be changed from inside), port-forward
   is `classRead` (the tunnel is local).
 
+## Vim mode (`--vim`, `vim: true`) — FR-038, owner request 2026-09-04
+
+Off by default, and the default keymap must not move because of it
+(`TestDefaultKeymapUntouchedByVim`, `TestDefaultKeymapUnchangedWithoutVim`).
+
+- **The motions are NOT `KeyMap` bindings.** `keys.Motions` (hjkl, gg/G,
+  ctrl+d/u/f/b) live apart, and `vimKey` (internal/ui/vim.go) turns a motion
+  into the canonical key the handlers already know (`j` → ↓, `l` → Enter,
+  `h` → Esc, `G` → End). Never add a letter to a binding in `keys.Vim()`:
+  the pickers match `keys.Open` while typing, so `l` there would commit the
+  picker on the first "l" typed (`TestVimBindingsMatchCanonicalKeysOnly`).
+- **`vimKey` runs after every typing mode** (one hook in `handleKey`, right
+  before the global shortcuts; one in the column chooser, which types
+  nothing). A new typing mode goes ABOVE that hook and gets a line in
+  `TestVimTypingModesTypeText`. The confirmation modal sits above it too:
+  `l` must never confirm a mutation.
+- **A default binding on a motion key needs a vim-mode key.** Binding `g`,
+  `h`, `G`… in `keys.Default()` fails `TestVimLosesNoCapability`: the motion
+  would shadow it. Give it another key in `keys.Vim()`, as logs (`l` → `L`)
+  and the events kind picker (`k` → `K`) got.
+- **Surfaces** (`vimSurface`): browse (h back, l open), sideways (logs and
+  column chooser: h/l go left/right, back is Esc), typing (type-to-filter
+  pickers: only the ctrl motions). `keys.Vim(surface)` only relabels the help;
+  matching is the same on all three.
+- **Per-screen help**: add a screen's bindings in `defaultScreenKeymap()`;
+  `screenKeymap()` wraps it and, in vim mode, swaps the navigation column.
+  The `?` overlay has room for `helpRows` (7) rows: a taller column pushes a
+  line off the screen.
+- `gg` is a chord: a lone `g` is remembered for `vimChordTimeout` and any
+  other key cancels it. Tests drive the clock through `vimClock`.
+
 ## Testing conventions
 
 - Fakes only: `tests/integration/harness.go` (fake dynamic/clientset —

@@ -116,6 +116,7 @@ type Model struct {
 
 	// UI components
 	keys     keys.KeyMap
+	vim      vimState // --vim keymap (vim.go)
 	theme    theme.Theme
 	help     help.Model
 	detail   viewport.Model
@@ -1127,6 +1128,14 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.filter, cmd = m.filter.Update(msg)
 		m.applyRows()
 		return m, cmd
+	}
+
+	// Vim motions resolve HERE, after every typing mode above (vim.go).
+	if m.vim.on {
+		var done bool
+		if msg, done = m.vimKey(msg); done {
+			return m, nil
+		}
 	}
 
 	switch {
@@ -2205,11 +2214,12 @@ func (k keymapView) ShortHelp() []key.Binding { return k.short }
 
 func (k keymapView) FullHelp() [][]key.Binding { return k.full }
 
-// screenKeymap returns the bindings relevant to the current screen. Sub-views
+// defaultScreenKeymap returns the bindings relevant to the current screen
+// (screenKeymap in vim.go relabels them in vim mode). Sub-views
 // (detail, logs, topology, failures, top, picker) only expose scroll/back/quit
 // (plus their own action) — the list-only shortcuts (context, namespace,
 // topology, failures…) are hidden there since they are not active.
-func (m Model) screenKeymap() keymapView {
+func (m Model) defaultScreenKeymap() keymapView {
 	k := m.keys
 	// Mouse toggle rides along the nav group so it shows in every help overlay
 	// (copy/paste is needed from any view).
