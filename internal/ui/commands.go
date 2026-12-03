@@ -126,7 +126,11 @@ func (m Model) listObjects() tea.Cmd {
 				}
 			}
 		}
-		return objectsMsg{objects: objs, nodePods: nodePods, err: err, stale: stale}
+		var printer printerColsUpdate
+		if err == nil {
+			printer = fetchPrinterColumns(ctx, c, t)
+		}
+		return objectsMsg{objects: objs, nodePods: nodePods, printer: printer, err: err, stale: stale}
 	}
 }
 

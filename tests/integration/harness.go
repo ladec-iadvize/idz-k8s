@@ -105,6 +105,54 @@ func NewNamespace(name string) *unstructured.Unstructured {
 	}}
 }
 
+// ApplicationsType is a custom resource type (Argo CD Application) for the
+// CRD printer-column tests.
+var ApplicationsType = model.ResourceType{Group: "argoproj.io", Version: "v1alpha1", Kind: "Application", Resource: "applications", Namespaced: true, IsCRD: true}
+
+// PrinterColumn builds one additionalPrinterColumns entry for NewCRD.
+func PrinterColumn(name, typ, jsonPath string, priority int64) map[string]any {
+	return map[string]any{"name": name, "type": typ, "jsonPath": jsonPath, "priority": priority}
+}
+
+// NewCRD builds the CustomResourceDefinition behind a custom type, with the
+// given printer columns on the type's version. An older version with a
+// different column sits next to it, so a test proves the right one is read.
+func NewCRD(t model.ResourceType, columns ...map[string]any) *unstructured.Unstructured {
+	cols := make([]any, 0, len(columns))
+	for _, c := range columns {
+		cols = append(cols, c)
+	}
+	return &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "apiextensions.k8s.io/v1",
+		"kind":       "CustomResourceDefinition",
+		"metadata":   map[string]any{"name": t.Resource + "." + t.Group},
+		"spec": map[string]any{
+			"group": t.Group,
+			"names": map[string]any{"kind": t.Kind, "plural": t.Resource},
+			"versions": []any{
+				map[string]any{"name": "v0legacy", "served": true, "additionalPrinterColumns": []any{
+					PrinterColumn("Legacy", "string", ".spec.legacy", 0),
+				}},
+				map[string]any{"name": t.Version, "served": true, "storage": true, "additionalPrinterColumns": cols},
+			},
+		},
+	}}
+}
+
+// NewCustomObject builds an instance of a custom type; fields are merged at
+// the object's top level (spec, status…).
+func NewCustomObject(t model.ResourceType, namespace, name string, fields map[string]any) *unstructured.Unstructured {
+	obj := map[string]any{
+		"apiVersion": t.Group + "/" + t.Version,
+		"kind":       t.Kind,
+		"metadata":   map[string]any{"name": name, "namespace": namespace},
+	}
+	for k, v := range fields {
+		obj[k] = v
+	}
+	return &unstructured.Unstructured{Object: obj}
+}
+
 // NewFakeClient returns a read-only kube.Client backed by fake clients holding
 // the given objects, plus the underlying fake dynamic client for action
 // inspection (zero-mutation assertion).
@@ -134,6 +182,10 @@ func NewFakeClient(namespace string, objs ...*unstructured.Unstructured) (*kube.
 		{Group: "networking.k8s.io", Version: "v1", Resource: "ingresses"}:          "IngressList",
 		{Group: "discovery.k8s.io", Version: "v1", Resource: "endpointslices"}:      "EndpointSliceList",
 		{Group: "networking.k8s.io", Version: "v1", Resource: "networkpolicies"}:    "NetworkPolicyList",
+		// Custom resources: the CRDs themselves (printer columns, FR-047)
+		// and one custom kind to list.
+		{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}: "CustomResourceDefinitionList",
+		{Group: "argoproj.io", Version: "v1alpha1", Resource: "applications"}:                 "ApplicationList",
 	}
 	runtimeObjs := make([]runtime.Object, 0, len(objs))
 	for _, o := range objs {

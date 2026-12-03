@@ -577,6 +577,219 @@ func TestDedicatedColumnsPerType(t *testing.T) {
 	if got["DRIFTED"] != "-" {
 		t.Errorf("nodeclaim without drift cells: %v", got)
 	}
+
+	// `kubectl get -o wide` columns of the kinds that used to get the
+	// generic NAME/STATUS/AGE layout (FR-047). titlesFor returns the
+	// default-visible titles and the chooser-only ones.
+	titlesFor := func(kind, resource string, namespaced bool) (on, off []string) {
+		m.curType = model.ResourceType{Version: "v1", Kind: kind, Resource: resource, Namespaced: namespaced}
+		for _, c := range m.columnsBase() {
+			if c.off {
+				off = append(off, c.title)
+			} else {
+				on = append(on, c.title)
+			}
+		}
+		return on, off
+	}
+	expectTitles := func(kind, resource string, namespaced bool, wantOn, wantOff string) {
+		t.Helper()
+		on, off := titlesFor(kind, resource, namespaced)
+		if strings.Join(on, "|") != wantOn || strings.Join(off, "|") != wantOff {
+			t.Errorf("%s columns: on=%s off=%s\nwant on=%s off=%s", kind,
+				strings.Join(on, "|"), strings.Join(off, "|"), wantOn, wantOff)
+		}
+	}
+	podTemplate := map[string]interface{}{"spec": map[string]interface{}{
+		"nodeSelector": map[string]interface{}{"kubernetes.io/os": "linux"},
+		"containers": []interface{}{
+			map[string]interface{}{"name": "app", "image": "registry/app:1.2"},
+			map[string]interface{}{"name": "proxy", "image": "registry/proxy:3"},
+		},
+	}}
+	selector := map[string]interface{}{
+		"matchLabels": map[string]interface{}{"app": "back"},
+		"matchExpressions": []interface{}{
+			map[string]interface{}{"key": "tier", "operator": "In", "values": []interface{}{"api", "web"}},
+		},
+	}
+
+	expectTitles("StatefulSet", "statefulsets", true, "NAMESPACE|NAME|READY|STATUS|AGE", "CONTAINERS|IMAGES")
+	got = cellsForAll(&m, "StatefulSet", map[string]interface{}{
+		"spec":   map[string]interface{}{"replicas": int64(3), "template": podTemplate},
+		"status": map[string]interface{}{"readyReplicas": int64(2)},
+	})
+	if got["READY"] != "2/3" || got["CONTAINERS"] != "app,proxy" || got["IMAGES"] != "registry/app:1.2,registry/proxy:3" {
+		t.Errorf("statefulset cells: %v", got)
+	}
+
+	expectTitles("DaemonSet", "daemonsets", true,
+		"NAMESPACE|NAME|DESIRED|CURRENT|READY|UP-TO-DATE|AVAILABLE|NODE SELECTOR|STATUS|AGE", "CONTAINERS|IMAGES|SELECTOR")
+	got = cellsForAll(&m, "DaemonSet", map[string]interface{}{
+		"spec": map[string]interface{}{"selector": selector, "template": podTemplate},
+		"status": map[string]interface{}{
+			"desiredNumberScheduled": int64(5), "currentNumberScheduled": int64(5), "numberReady": int64(4),
+			"updatedNumberScheduled": int64(3), "numberAvailable": int64(4),
+		},
+	})
+	if got["DESIRED"] != "5" || got["CURRENT"] != "5" || got["READY"] != "4/5" || got["UP-TO-DATE"] != "3" ||
+		got["AVAILABLE"] != "4" || got["NODE SELECTOR"] != "kubernetes.io/os=linux" ||
+		got["SELECTOR"] != "app=back,tier in (api,web)" {
+		t.Errorf("daemonset cells: %v", got)
+	}
+	if got = cellsForAll(&m, "DaemonSet", map[string]interface{}{}); got["NODE SELECTOR"] != "<none>" {
+		t.Errorf("daemonset without node selector: %v", got)
+	}
+
+	expectTitles("ReplicaSet", "replicasets", true,
+		"NAMESPACE|NAME|DESIRED|CURRENT|READY|STATUS|AGE", "CONTAINERS|IMAGES|SELECTOR")
+	got = cellsForAll(&m, "ReplicaSet", map[string]interface{}{
+		"spec":   map[string]interface{}{"replicas": int64(4), "selector": selector, "template": podTemplate},
+		"status": map[string]interface{}{"replicas": int64(4), "readyReplicas": int64(1)},
+	})
+	if got["DESIRED"] != "4" || got["CURRENT"] != "4" || got["READY"] != "1/4" || got["IMAGES"] == "-" {
+		t.Errorf("replicaset cells: %v", got)
+	}
+
+	expectTitles("PodDisruptionBudget", "poddisruptionbudgets", true,
+		"NAMESPACE|NAME|MIN AVAILABLE|MAX UNAVAILABLE|ALLOWED DISRUPTIONS|AGE", "HEALTHY")
+	got = cellsForAll(&m, "PodDisruptionBudget", map[string]interface{}{
+		"spec":   map[string]interface{}{"minAvailable": "50%"},
+		"status": map[string]interface{}{"disruptionsAllowed": int64(0), "currentHealthy": int64(2), "desiredHealthy": int64(2)},
+	})
+	if got["MIN AVAILABLE"] != "50%" || got["MAX UNAVAILABLE"] != "N/A" || got["ALLOWED DISRUPTIONS"] != "0" || got["HEALTHY"] != "2/2" {
+		t.Errorf("pdb cells: %v", got)
+	}
+	// No status yet: "0 allowed" would claim a blocked drain nobody observed.
+	got = cellsForAll(&m, "PodDisruptionBudget", map[string]interface{}{"spec": map[string]interface{}{"maxUnavailable": int64(1)}})
+	if got["MAX UNAVAILABLE"] != "1" || got["ALLOWED DISRUPTIONS"] != "-" || got["HEALTHY"] != "-" {
+		t.Errorf("pdb without status cells: %v", got)
+	}
+
+	expectTitles("Namespace", "namespaces", false, "NAME|STATUS|AGE", "")
+
+	expectTitles("ServiceAccount", "serviceaccounts", true, "NAMESPACE|NAME|SECRETS|AGE", "")
+	got = cellsForAll(&m, "ServiceAccount", map[string]interface{}{
+		"secrets": []interface{}{map[string]interface{}{"name": "token-a"}},
+	})
+	if got["SECRETS"] != "1" {
+		t.Errorf("serviceaccount cells: %v", got)
+	}
+
+	expectTitles("StorageClass", "storageclasses", false,
+		"NAME|DEFAULT|PROVISIONER|RECLAIMPOLICY|VOLUMEBINDINGMODE|ALLOWVOLUMEEXPANSION|AGE", "")
+	got = cellsForAll(&m, "StorageClass", map[string]interface{}{
+		"metadata": map[string]interface{}{"annotations": map[string]interface{}{
+			"storageclass.kubernetes.io/is-default-class": "true"}},
+		"provisioner": "ebs.csi.aws.com", "reclaimPolicy": "Delete",
+		"volumeBindingMode": "WaitForFirstConsumer", "allowVolumeExpansion": true,
+	})
+	if got["DEFAULT"] != "yes" || got["PROVISIONER"] != "ebs.csi.aws.com" || got["RECLAIMPOLICY"] != "Delete" ||
+		got["VOLUMEBINDINGMODE"] != "WaitForFirstConsumer" || got["ALLOWVOLUMEEXPANSION"] != "yes" {
+		t.Errorf("storageclass cells: %v", got)
+	}
+
+	expectTitles("NetworkPolicy", "networkpolicies", true, "NAMESPACE|NAME|POD-SELECTOR|AGE", "POLICY TYPES")
+	got = cellsForAll(&m, "NetworkPolicy", map[string]interface{}{
+		"spec": map[string]interface{}{"podSelector": selector, "policyTypes": []interface{}{"Ingress", "Egress"}},
+	})
+	if got["POD-SELECTOR"] != "app=back,tier in (api,web)" || got["POLICY TYPES"] != "Ingress,Egress" {
+		t.Errorf("networkpolicy cells: %v", got)
+	}
+	got = cellsForAll(&m, "NetworkPolicy", map[string]interface{}{"spec": map[string]interface{}{"podSelector": map[string]interface{}{}}})
+	if got["POD-SELECTOR"] != "<none>" {
+		t.Errorf("networkpolicy selecting every pod: %v", got)
+	}
+
+	expectTitles("EndpointSlice", "endpointslices", true, "NAMESPACE|NAME|ADDRESSTYPE|PORTS|ENDPOINTS|AGE", "SERVICE")
+	got = cellsForAll(&m, "EndpointSlice", map[string]interface{}{
+		"metadata":    map[string]interface{}{"labels": map[string]interface{}{"kubernetes.io/service-name": "back"}},
+		"addressType": "IPv4",
+		"ports": []interface{}{
+			map[string]interface{}{"name": "http", "port": int64(8080)},
+			map[string]interface{}{"name": "metrics"},
+		},
+		"endpoints": []interface{}{
+			map[string]interface{}{"addresses": []interface{}{"10.0.0.1"}},
+			map[string]interface{}{"addresses": []interface{}{"10.0.0.2", "10.0.0.3"}},
+			map[string]interface{}{"addresses": []interface{}{"10.0.0.4"}},
+			map[string]interface{}{"addresses": []interface{}{"10.0.0.5"}},
+		},
+	})
+	if got["ADDRESSTYPE"] != "IPv4" || got["PORTS"] != "8080,metrics" ||
+		got["ENDPOINTS"] != "10.0.0.1,10.0.0.2,10.0.0.3 +2" || got["SERVICE"] != "back" {
+		t.Errorf("endpointslice cells: %v", got)
+	}
+
+	expectTitles("Event", "events", true, "NAMESPACE|NAME|LAST SEEN|TYPE|REASON|OBJECT|MESSAGE", "COUNT")
+	seen := time.Now().Add(-90 * time.Minute).UTC().Format(time.RFC3339)
+	got = cellsForAll(&m, "Event", map[string]interface{}{
+		"lastTimestamp": seen, "type": "Warning", "reason": "BackOff", "count": int64(12),
+		"involvedObject": map[string]interface{}{"kind": "Pod", "name": "back-abc"},
+		"message":        "Back-off restarting\nfailed container",
+	})
+	if got["LAST SEEN"] != "1h" || got["TYPE"] != "Warning" || got["REASON"] != "BackOff" ||
+		got["OBJECT"] != "pod/back-abc" || got["MESSAGE"] != "Back-off restarting failed container" || got["COUNT"] != "12" {
+		t.Errorf("core event cells: %v", got)
+	}
+	// events.k8s.io/v1 shape: regarding/note/eventTime, no count.
+	got = cellsForAll(&m, "Event", map[string]interface{}{
+		"eventTime": time.Now().Add(-20 * time.Minute).UTC().Format("2006-01-02T15:04:05.000000Z"),
+		"regarding": map[string]interface{}{"kind": "Node", "name": "ip-10-0-0-1"}, "note": "Node is ready",
+	})
+	if got["LAST SEEN"] != "20m" || got["OBJECT"] != "node/ip-10-0-0-1" ||
+		got["MESSAGE"] != "Node is ready" || got["COUNT"] != "-" {
+		t.Errorf("events.k8s.io event cells: %v", got)
+	}
+
+	expectTitles("RoleBinding", "rolebindings", true, "NAMESPACE|NAME|ROLE|AGE", "USERS|GROUPS|SERVICEACCOUNTS")
+	expectTitles("ClusterRoleBinding", "clusterrolebindings", false, "NAME|ROLE|AGE", "USERS|GROUPS|SERVICEACCOUNTS")
+	got = cellsForAll(&m, "ClusterRoleBinding", map[string]interface{}{
+		"roleRef": map[string]interface{}{"kind": "ClusterRole", "name": "view"},
+		"subjects": []interface{}{
+			map[string]interface{}{"kind": "User", "name": "alice"},
+			map[string]interface{}{"kind": "Group", "name": "sre"},
+			map[string]interface{}{"kind": "ServiceAccount", "name": "ci", "namespace": "tools"},
+		},
+	})
+	if got["ROLE"] != "ClusterRole/view" || got["USERS"] != "alice" || got["GROUPS"] != "sre" || got["SERVICEACCOUNTS"] != "tools/ci" {
+		t.Errorf("clusterrolebinding cells: %v", got)
+	}
+
+	expectTitles("IngressClass", "ingressclasses", false, "NAME|CONTROLLER|PARAMETERS|AGE", "")
+	got = cellsForAll(&m, "IngressClass", map[string]interface{}{"spec": map[string]interface{}{
+		"controller": "ingress.k8s.aws/alb",
+		"parameters": map[string]interface{}{"apiGroup": "elbv2.k8s.aws", "kind": "IngressClassParams", "name": "alb"},
+	}})
+	if got["CONTROLLER"] != "ingress.k8s.aws/alb" || got["PARAMETERS"] != "IngressClassParams.elbv2.k8s.aws/alb" {
+		t.Errorf("ingressclass cells: %v", got)
+	}
+	if got = cellsForAll(&m, "IngressClass", map[string]interface{}{}); got["PARAMETERS"] != "<none>" {
+		t.Errorf("ingressclass without parameters: %v", got)
+	}
+
+	expectTitles("PriorityClass", "priorityclasses", false, "NAME|VALUE|GLOBAL-DEFAULT|PREEMPTIONPOLICY|AGE", "")
+	got = cellsForAll(&m, "PriorityClass", map[string]interface{}{
+		"value": int64(1000000), "globalDefault": false, "preemptionPolicy": "PreemptLowerPriority",
+	})
+	if got["VALUE"] != "1000000" || got["GLOBAL-DEFAULT"] != "no" || got["PREEMPTIONPOLICY"] != "PreemptLowerPriority" {
+		t.Errorf("priorityclass cells: %v", got)
+	}
+
+	// Any other kind keeps the generic layout.
+	expectTitles("Lease", "leases", true, "NAMESPACE|NAME|STATUS|AGE", "")
+}
+
+// cellsForAll renders every column the current kind offers (chooser-only
+// ones included) for one object. The kind must have been selected first.
+func cellsForAll(m *Model, kind string, raw map[string]interface{}) map[string]string {
+	m.curType.Kind = kind
+	o := model.ResourceObject{Namespace: "demo", Name: "x", Raw: raw}
+	out := map[string]string{}
+	for _, c := range m.columnsBase() {
+		out[c.title] = c.cell(m, o)
+	}
+	return out
 }
 
 func TestPadToRuneSafe(t *testing.T) {

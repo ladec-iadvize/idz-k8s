@@ -254,6 +254,9 @@ func (m *Model) columnsBase() []listColumn {
 		return a.Name < b.Name
 	}
 
+	if cols, ok := m.crdColumns(ns, name, status, age); ok {
+		return cols
+	}
 	switch {
 	case strings.EqualFold(kind, "Pod"):
 		usageKey := func(o model.ResourceObject) string { return o.Namespace + "/" + o.Name }
@@ -643,20 +646,17 @@ func (m *Model) columnsBase() []listColumn {
 		// (owner request 2026-11-04).
 		drifted := listColumn{title: "DRIFTED",
 			cell: func(_ *Model, o model.ResourceObject) string { return orDash(kube.NodeClaimDrift(o.Raw)) }}
-		return []listColumn{name, status, age, drifted}
+		return m.withPrinterExtras([]listColumn{name, status, age, drifted})
 
 	default:
+		if cols, ok := m.wideColumns(ns, name, ready, status, age); ok {
+			return cols
+		}
 		cols := []listColumn{}
 		if m.curType.Namespaced {
 			cols = append(cols, ns)
 		}
-		cols = append(cols, name)
-		// READY only where the kind actually has the notion.
-		switch kind {
-		case "Deployment", "StatefulSet", "ReplicaSet", "DaemonSet":
-			cols = append(cols, ready)
-		}
-		return append(cols, status, age)
+		return append(cols, name, status, age)
 	}
 }
 

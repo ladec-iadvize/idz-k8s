@@ -27,6 +27,7 @@ type nsOptionsMsg struct {
 type objectsMsg struct {
 	objects  []model.ResourceObject
 	nodePods map[string][2]int // only set when listing nodes
+	printer  printerColsUpdate // only set when listing a custom resource
 	err      error
 	stale    error // set when data comes from a cache whose watch is failing
 }
