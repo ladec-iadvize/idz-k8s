@@ -466,3 +466,9 @@ Task: "TUI launch→list→detail→logs + secret masking in tests/tui/inspect_t
 
 - [ ] T116 Sweep every view against the consistency invariant (owner directive 2026-07-09): '/' filter/search semantics, s/S + header-click sort, marks scoping, Esc clear-then-back, empty states, gauges/verdict language, palette-only analysis views — REPORT inconsistencies to the owner (fixes are follow-up PRs)
 - [ ] T117 Groom the feature backlog: review shipped stories vs. daily usage, propose the next feature batch to the owner (spec candidates only — commitments go through /speckit-specify)
+
+### Phase: CRD printer columns and kubectl-wide columns for more built-ins (FR-047, US1)
+
+- [x] T139 [US1] Data: `kube.Client.PrinterColumns` reads the served version's `additionalPrinterColumns` from the CRD, one GET per type and per client (forbidden / not found remembered as "no columns", any other error retried on the next list); `kube.PrinterColumnEval` evaluates the JSONPath with client-go (`internal/kube/printcols.go`, `model.PrinterColumn`)
+- [x] T140 [US1] UI: the printer columns travel with the list result and become list columns (`internal/ui/printercols.go`: priority > 0 off, `date` as an age, value sort for `integer`/`number`/`date`, one-line cells, sorted column followed by title when the columns arrive); `kubectl get -o wide` columns for the built-in kinds that had none (`internal/ui/widecols.go`)
+- [x] T141 [P] [US1] Tests: one cells test per kind (`TestDedicatedColumnsPerType`), CRD columns from a fake CRD registered in `tests/integration/harness.go` (kube layer, white-box UI, teatest end to end), forbidden-CRD fallback, numeric and age sort, earlier prefs, chooser round trip, scale guard at 5,000 custom objects (SC-036)

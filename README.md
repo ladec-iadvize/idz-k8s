@@ -70,7 +70,7 @@ when you see it 💚).
 
 | Key | View |
 |-----|------|
-| (list) | Browse any resource type — built-ins and CRDs — with READY/STATUS/AGE; default columns mirror **`kubectl get -o wide`** per type (pods add IP/NODE, deployments UP-TO-DATE/AVAILABLE, services CLUSTER-IP/PORT(S), nodes ROLES/VERSION/INTERNAL-IP, Karpenter nodeclaims DRIFTED with its reason…); extra columns — live pod usage (CPU/MEM + `%R` of request), karpenter INSTANCE/NODEPOOL, IMAGES, SELECTOR… — are one `Space` away in the `C` chooser |
+| (list) | Browse any resource type — built-ins and CRDs — with READY/STATUS/AGE; default columns mirror **`kubectl get -o wide`** per type (pods add IP/NODE, deployments UP-TO-DATE/AVAILABLE, services CLUSTER-IP/PORT(S), nodes ROLES/VERSION/INTERNAL-IP, daemonsets DESIRED/CURRENT/NODE SELECTOR, PDBs ALLOWED DISRUPTIONS, storage classes PROVISIONER, Karpenter nodeclaims DRIFTED with its reason…). **Custom resources list with the printer columns of their CRD**, like `kubectl get`: SYNC STATUS and HEALTH STATUS for Argo CD Applications, READY for cert-manager Certificates, NODECLASS/NODES for Karpenter NodePools; a CRD that cannot be read (RBAC) keeps NAME/STATUS/AGE. Extra columns — live pod usage (CPU/MEM + `%R` of request), karpenter INSTANCE/NODEPOOL, IMAGES, SELECTOR… — are one `Space` away in the `C` chooser |
 | `Enter` | Drill down: a workload/Service opens **its pods**, a node opens **the pods it hosts**; a pod opens its YAML |
 | `y` / `d` | YAML view / describe (conditions + the object's events, messages in full; Services show their backends). Secret values are **masked**; `x` on a Secret's detail reveals/hides them |
 | `l` | Live logs — on a workload: **merged logs of all its pods**, color-coded per pod; in the containers view: that container's logs |
@@ -138,6 +138,14 @@ Concrete, keystroke-by-keystroke recipes for the common moves.
    (`app`, `team`) means a label key — then `Enter`
 4. `Enter` again to apply: a `POD IP` column appears, and it is remembered
    for pods across restarts
+
+**See a custom resource the way kubectl prints it**
+1. `:applications` `Enter` (or any CRD, by name or short name): the list opens
+   with the columns `kubectl get` prints for it — nothing to configure
+2. `C`: the columns kubectl keeps for `-o wide` are listed unchecked, with the
+   tool's own STATUS and AGE; `Space` on one, `Enter` to apply
+3. `s` or a click on a header sorts: dates by age, numbers by value; `/degraded`
+   keeps the rows where any column says so
 
 **Remove a column (or fix a typo)**
 `C`, move onto the entry — custom ones read like `POD IP  (field:.status.podIP)` —
@@ -262,7 +270,9 @@ current settings and tells you the file does not parse.
 
 `viewPrefs.<type>.columns` accepts, in display order:
 
-- a built-in column title (`NAME`, `STATUS`, `NODE`, … — as shown in 'C'),
+- a built-in column title (`NAME`, `STATUS`, `NODE`, … — as shown in 'C'); for a
+  custom resource, the titles are the upper-cased names of its CRD's printer
+  columns (`SYNC STATUS`, `HEALTH STATUS`),
 - `label:<key>` — the value of that label (`label:team`,
   `label:app.kubernetes.io/version`),
 - `field:.<dot.path>` — any object field (`field:.spec.nodeName`,

@@ -444,6 +444,7 @@ func (m Model) pickerSelect() (tea.Model, tea.Cmd) {
 		m.client = nc
 		m.helm = helm.New(m.kubeconfigPath, choice) // helm reads the new cluster too
 		m.marked = map[string]model.ResourceObject{}
+		m.printerCols = nil // CRD columns belong to the old cluster
 		m.screen = screenList
 		m.layout()
 		m.persist()

@@ -135,6 +135,17 @@ Column definition for a resource list.
 
 *(User-customized/saved column sets are P3 — not in v1; v1 uses server/default columns.)*
 
+### PrinterColumn
+One `additionalPrinterColumns` entry of a CRD version (FR-047), read from the
+CustomResourceDefinition and evaluated client-side against the listed objects.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| name | string | header, shown upper-cased |
+| type | enum {string, integer, number, boolean, date} | `date` renders as an age; `integer`/`number`/`date` sort by value |
+| jsonPath | string | evaluated with client-go's JSONPath; no match → "-" |
+| priority | int | 0 = default column, > 0 = column chooser only (kubectl's `-o wide`) |
+
 ### Shortcut
 A keyboard binding scoped to a view, listed in the help overlay.
 

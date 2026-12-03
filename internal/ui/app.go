@@ -286,6 +286,9 @@ type Model struct {
 	rowLevels []model.HealthLevel
 	nodePods  map[string][2]int
 
+	// CRD printer columns per type key, compiled once (printercols.go).
+	printerCols map[string]printerColSet
+
 	// Marked resources (Space): scope for 'f' and 'v'. Key = ns/name.
 	marked map[string]model.ResourceObject
 
@@ -594,6 +597,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.nodePods != nil {
 				m.nodePods = msg.nodePods
 			}
+			m.applyPrinterColumns(msg.printer)
 			m.applyRows()
 			// Broken-link visibility (US9): a workload/service whose selector
 			// matches no pods is the classic "why is nothing routing" case.

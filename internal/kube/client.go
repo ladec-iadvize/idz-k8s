@@ -36,6 +36,10 @@ type Client struct {
 	infMu   sync.Mutex
 	inf     *informerCache
 	changes chan struct{}
+
+	// CRD printer columns, read once per type (printcols.go).
+	pcMu        sync.Mutex
+	printerCols map[string][]model.PrinterColumn
 }
 
 // Options configure how the client connects.

@@ -20,6 +20,7 @@ loginCommand: ""                 # command run when credentials are rejected (ne
 viewPrefs:                       # per-type view customization (US8, FR-024/FR-025)
   <type key>:                    # e.g. v1/pods, apps/v1/deployments
     columns: [NAME, "label:team", "field:.spec.nodeName"]  # display order; built-in titles, label:<key>, field:.<path>
+                                 # custom resources: a title is the upper-cased name of a CRD printer column (SYNC STATUS)
     hidden: [UP-TO-DATE]         # base columns explicitly turned off
     sortCol: READY               # column title; "" = none
     sortAsc: true

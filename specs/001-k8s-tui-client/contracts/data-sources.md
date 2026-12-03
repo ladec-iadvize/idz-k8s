@@ -13,6 +13,7 @@ here requires cluster-admin or any write permission.
 | Discover types | `get`/`list` (discovery) | APIGroups, APIResources | all types incl. CRDs (FR-002) |
 | List/observe | `list` + `watch` | any discovered resource | via shared informers (D3) |
 | Get detail | `get` | selected resource | detail view (FR-004) |
+| Printer columns | `get` | `customresourcedefinitions` (one per custom type listed) | the CRD's `additionalPrinterColumns`, read once per type and per connection; forbidden or absent → generic columns (FR-047) |
 | Events | `list`/`watch` | `events` | timeline (FR-014) |
 | Logs | `get` | `pods/log` | single + merged multi-pod tail (FR-005/FR-034) |
 | Access probe (optional) | `create` | `SelfSubjectRulesReview` | read-only introspection of the operator's own permissions; not a resource mutation |

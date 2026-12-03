@@ -182,6 +182,42 @@ opening the YAML detail.
   chooser, never default. User-specific columns belong in the user's
   viewPrefs, not in code.
 
+## CRD printer columns (FR-047)
+
+A custom resource lists with its CRD's `additionalPrinterColumns`
+(`internal/ui/printercols.go`, `internal/kube/printcols.go`); the built-in
+kinds without a `columnsBase` case get theirs from `wideColumns`
+(`internal/ui/widecols.go`). Traps:
+
+- **Never read the CRD from the render path.** `kube.Client.PrinterColumns`
+  costs one GET per type and per client, cached. It runs inside
+  `listObjects`, the single choke point every type switch goes through, and
+  the columns reach the model with the objects (`objectsMsg.printer`).
+  `columnsBase` runs on every frame: it only reads `m.printerCols`.
+- **A forbidden or absent CRD is an answer, a timeout is not.** 403 and 404
+  are cached as "no columns" (generic layout); any other error is returned
+  uncached so the next list retries. Do not cache errors wholesale.
+- **Columns arrive after the type switch**, so `applyViewPref` cannot
+  resolve a sort saved on a printer column. `applyPrinterColumns` re-resolves
+  the sort BY TITLE when the column set changes; an index kept as is would
+  point at another column.
+- **Titles are the identity in the prefs.** A printer column whose name
+  collides gets a number (`NAME 2`); a CRD's own `Status`/`Age` column takes
+  the title instead of the tool's. Curated CRD kinds (`curatedCRDKinds`:
+  NodeClaim) keep their hand-written defaults and get the printer columns
+  chooser-only. A CRD type wins over a built-in case of the same kind
+  (Knative `Service`).
+- **Cells are free text from the cluster**: every printer cell goes through
+  `cleanCell` (newlines, tabs and escape sequences become spaces). A raw
+  newline wraps the row and shifts the mouse geometry.
+- **JSONPath stays client-go's.** It parses every path; plain field chains
+  (`.status.sync.status`) are then walked directly because the engine costs
+  ~2 µs per cell and a sort evaluates two cells per comparison.
+  `TestPlainPathWalkMatchesJSONPath` pins the two to the same results; the
+  scale guard is `TestCRDColumnsScaleGuard` (5,000 objects).
+- Printer values are printed as the cluster gives them; a `date` that is not
+  a timestamp shows its text, a missing value shows "-". Never a default.
+
 ## Why a container stopped (owner request 2026-08-05)
 
 The current `state` says nothing about an OOM once the container is running
