@@ -35,6 +35,13 @@ message rather than erroring the app (FR-016).
 | Instant query | `GET /api/v1/query` | current CPU/memory for gauges, node "used", top consumers |
 | Range query | `GET /api/v1/query_range` | rolling **last-1-hour** trend series (FR-019) |
 
+The topology view (FR-013) reads observed usage with the same two instant
+queries as the usage view (per-pod CPU rate and working-set memory, scoped to
+the namespace when one is set), capped at 8 s so a slow Prometheus cannot
+hold the placement back. A node's "used" is the sum of the samples of the
+pods shown on it; a pod or node without a sample is "no samples", a failed or
+empty query "unavailable" with its reason.
+
 Endpoint from `--prometheus-url` / config. When unset or unreachable, every
 usage/trend visual shows an explicit "unavailable" state — values are never
 estimated (FR-021, constitution data-integrity). Queries are bounded (1-hour

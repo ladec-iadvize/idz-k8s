@@ -241,6 +241,42 @@ timeline also annotates why a pod last stopped (eventsPodTerm, fed by one
 extra pods LIST on open): ⚠OOM on the row, the full reason under the
 selected event.
 
+## Topology heat grid (FR-013 vNext)
+
+The topology body is a BAND (rule, legend, heat grid, column header,
+rendered at View time by `topologyBody`) above the `m.topo` viewport that
+holds the node list. `topoGeometry()` (internal/ui/topology.go) is the only
+source of the band's geometry: the renderer, the viewport height
+(`layoutTopology`) and `handleTopologyMouse` all read it, so a line added to
+the band goes there and nowhere else. Grid cell i and list row i are the same
+node (`m.topoNodes`, filtered and sorted); the grid windows around the
+selection past a third of the body.
+
+- A node's "used" is the SUM of the Prometheus samples of the pods listed on
+  it (`metrics.ObserveTopology`), so it covers the same pods as its reserved
+  requests, namespace and marks included. It deliberately avoids node-level
+  metrics: mapping an exporter's `instance` label to a node name depends on
+  each cluster's relabeling.
+- A used value only counts with its `Has*` flag. `TopologyNode.Pressure()`
+  skips what was not observed: without Prometheus the heat is reserved
+  requests plus node conditions, and the legend says so. Never read
+  `UsedCPU`/`UsedMem` directly to color something.
+- When only some of a node's pods have a sample, its sum is a lower bound
+  and every place that shows it says so (`≥` in the row, "only N of M pods
+  have a sample" in the block, a count in the title). A failed fetch keeps
+  what was on screen and says "could not be fetched": an error must never
+  read as an empty cluster.
+- The glyph carries the pressure without color (`topoGlyph`); the selected
+  cell is `[x]`, a search match `(x)`: brackets, because a style alone
+  disappears under `NO_COLOR`.
+- `/` stays the generic viewport search, but the RENDERER depends on the
+  query: matching pods of collapsed nodes are listed under their row (capped
+  at `topoRevealMax`). `topoSyncSearch` (called from `applySearch` and
+  `clearSearch`) re-renders when the query changed; a new code path that
+  changes the search must go through one of them.
+- `topoState`'s zero value is the default view (pressure sort, hottest
+  first): it has no initializer in `New`.
+
 ## Helm release detail (owner request 2026-08-05)
 
 `helm.ReleaseDetail` carries everything Helm stores per revision: each

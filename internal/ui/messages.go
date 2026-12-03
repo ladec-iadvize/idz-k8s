@@ -102,6 +102,8 @@ type diagMsg struct {
 
 type topologyMsg struct {
 	nodes []model.TopologyNode
+	usage model.TopologyUsage
+	scope string // "N marked" when marks narrowed the view
 	err   error
 }
 

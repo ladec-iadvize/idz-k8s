@@ -161,6 +161,11 @@ host node.
 2. **Given** the topology view, **When** the operator selects a node, **Then** its pods (and its usage) are shown.
 3. **Given** the topology view, **When** the operator selects a pod, **Then** its host node is highlighted and its details are reachable.
 4. **Given** a node under resource pressure, **When** shown in topology, **Then** its state is visually distinguishable (color/indicator).
+5. *(vNext)* **Given** a cluster of 100+ nodes, **When** the operator opens the topology view, **Then** a grid shows one cell per node, shaded and colored by pressure, above a list where every node is one collapsed row with its reserved and used gauges: the whole overview on one screen, no pod listed yet.
+6. *(vNext)* **Given** the topology view, **When** the operator selects a node (arrows, or a click on its cell or row), **Then** that node alone expands to its capacity lines and its pod table, and `Enter` opens its pods.
+7. *(vNext)* **Given** no reachable metrics source, **When** the topology is shown, **Then** every used value reads "unavailable" with the reason, and the pressure is derived from reserved requests and node conditions only, never from a guess.
+8. *(vNext)* **Given** the topology view, **When** the operator searches a pod name, **Then** the nodes that run a match are marked in the grid and the matching pods are listed under their node without expanding the others.
+9. *(vNext)* **Given** a terminal without color, **When** the topology is shown, **Then** the pressure of each node still reads from its glyph.
 5. **Given** a large cluster, **When** the topology view opens, **Then** it stays readable and navigable (grouping/scrolling), not an unreadable wall.
 6. *(vNext)* **Given** the topology view opens, **Then** all nodes appear as a pressure-colored overview with collapsed entries (header + gauges), not one giant pod wall.
 7. *(vNext)* **Given** a selected node, **When** expanded, **Then** its pods are listed with reserved AND observed usage side by side; without a metrics source, observed shows "unavailable" — never an estimate.

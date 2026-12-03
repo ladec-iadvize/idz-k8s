@@ -334,6 +334,7 @@ type Model struct {
 	topoNodes     []model.TopologyNode
 	topoSel       int
 	topoNodeLines []int
+	topoX         topoState // heat grid, sort and usage state (topology.go)
 
 	// The type behind the usage rows (Enter jumps to it).
 	usageTypeKey string
@@ -733,7 +734,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.errMsg = msg.err.Error()
 		}
-		m.renderTopology(msg.nodes)
+		m.setTopology(msg)
 		return m, nil
 
 	case eventTermMsg:
@@ -1215,32 +1216,7 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.navigate(&m.sizingWin, msg)
 		return m, nil
 	case screenTopology:
-		switch {
-		case hit(msg, m.keys.Open):
-			if m.topoSel >= 0 && m.topoSel < len(m.topoNodes) {
-				return m.drillNodePods(m.topoNodes[m.topoSel].Name)
-			}
-			return m, nil
-		}
-		switch msg.Code {
-		case tea.KeyUp:
-			if m.topoSel > 0 {
-				m.topoSel--
-				m.renderTopologyView()
-				m.keepFindingVisible(&m.topo, m.topoNodeLines, m.topoSel)
-			}
-			return m, nil
-		case tea.KeyDown:
-			if m.topoSel < len(m.topoNodes)-1 {
-				m.topoSel++
-				m.renderTopologyView()
-				m.keepFindingVisible(&m.topo, m.topoNodeLines, m.topoSel)
-			}
-			return m, nil
-		}
-		var cmd tea.Cmd
-		m.topo, cmd = m.topo.Update(msg)
-		return m, cmd
+		return m.handleTopologyKey(msg)
 	case screenContainers:
 		return m.handleContainersKey(msg)
 	case screenEvents:
@@ -1424,14 +1400,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case screenTopology:
-		if i, ok := findingAt(m.topo.YOffset()+ev.Y-viewportTopY, m.topoNodeLines); ok {
-			m.topoSel = i
-			m.renderTopologyView()
-			if doubleClick(3000 + i) {
-				return m.drillNodePods(m.topoNodes[i].Name)
-			}
-		}
-		return m, nil
+		return m.handleTopologyMouse(ev, doubleClick)
 	case screenSizingList:
 		if ev.Y == tableHeaderY {
 			if col, ok := m.sizingColumnAt(ev.X); ok {
@@ -1661,7 +1630,7 @@ func (m *Model) layout() {
 	m.diag.SetWidth(m.width)
 	m.diag.SetHeight(bodyH)
 	m.topo.SetWidth(m.width)
-	m.topo.SetHeight(bodyH)
+	m.layoutTopology() // the list sits under the heat grid band
 	m.events.SetWidth(m.width)
 	m.events.SetHeight(bodyH)
 	m.helmHist.SetWidth(m.width)
@@ -1697,7 +1666,7 @@ func (m Model) bodyView(sc screen) string {
 	case screenDiag:
 		return m.diag.View()
 	case screenTopology:
-		return m.topo.View()
+		return m.topologyBody()
 	case screenEvents:
 		return m.events.View()
 	case screenHelm:
@@ -2258,8 +2227,8 @@ func (m Model) defaultScreenKeymap() (km keymapView) {
 		}
 	case screenTopology:
 		return keymapView{
-			short: []key.Binding{k.Up, k.Down, k.Open, k.Filter, k.Back, k.Quit},
-			full:  [][]key.Binding{nav, {k.Open, k.Filter, k.SearchNext, k.SearchPrev, k.Back, k.Help, k.Quit}},
+			short: []key.Binding{k.Up, k.Down, k.Open, k.Filter, k.Sort, k.SortDir, k.WarnOnly, k.Back, k.Quit},
+			full:  [][]key.Binding{nav, {k.Open, k.Filter, k.SearchNext, k.SearchPrev, k.Sort, k.SortDir, k.WarnOnly}, {k.Back, k.Help, k.Quit}},
 		}
 	case screenSizingList:
 		return keymapView{

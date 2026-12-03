@@ -162,6 +162,12 @@ type TopologyPod struct {
 	Status    HealthLevel
 	CPUReq    float64
 	MemReq    float64
+	// Observed usage (FR-013 vNext). A value only counts when its Has flag is
+	// set: no sample means unknown, never zero and never an estimate.
+	CPUUsed    float64
+	MemUsed    float64
+	HasCPUUsed bool
+	HasMemUsed bool
 }
 
 // TopologyNode is a node and the pods scheduled on it (US4). AllocCPU/AllocMem
@@ -177,6 +183,15 @@ type TopologyNode struct {
 	ReqCPU   float64
 	ReqMem   float64
 	Pods     []TopologyPod
+	// Observed usage: the sum over the pods listed above that have a sample
+	// (SampledCPU/SampledMem of them), so it covers the same scope as the
+	// reserved totals. Has* is false when nothing could be observed.
+	UsedCPU    float64
+	UsedMem    float64
+	HasUsedCPU bool
+	HasUsedMem bool
+	SampledCPU int
+	SampledMem int
 }
 
 // HelmRelease is a deployed Helm release (US12, read-only).

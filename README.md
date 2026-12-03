@@ -82,7 +82,7 @@ config file), `--vim` (vim keymap, see [Interaction](#interaction); also
 | `Y` | **Copy palette**: puts on the clipboard what the screen shows — the selection's name, `namespace/name`, YAML and the equivalent `kubectl` command (context and namespace spelled out); the table as **Markdown, CSV or TSV** (visible columns, current filter and sort, only the marked rows when some are marked); on a content view (YAML, describe, logs, diff, Helm values, analysis views) the **whole content**, not just the window — for logs, the buffer and the matching `kubectl logs`. Works over SSH (OSC 52). Secret values are copied masked unless revealed with `x` on that screen. The status line says what was copied and how much; a copy too large for the terminal is refused, never truncated |
 | `a` | **Actions palette** (admin): the actions the selection supports — scale, rolling restart, port-forward, **shell into the pod** (bash, sh fallback), cordon/uncordon, suspend/resume, **trigger a CronJob now**, edit, delete; Helm releases get rollback/uninstall. Mark several rows with `Space` and the palette adds **bulk actions** on the whole marked set — scale to one replica count, rolling restart, cordon/uncordon, suspend/resume, delete. Every mutation asks for confirmation (`Enter` confirm · `Esc` cancel) and the modal names the context. On a **protected context** the destructive ones ask you to type the target's name; on a **read-only** one the mutating actions stay listed, marked unavailable with the reason |
 | `e` | Edit the selection's YAML in `$KUBE_EDITOR`/`$EDITOR`. **Save, then close the file/tab** — the edit is applied when the editor releases it, as a patch of what you changed (concurrent changes to other fields survive). GUI editors get `--wait` added automatically; an unchanged file sends nothing |
-| `> topology` | Topology: pods per node, reserved vs allocatable CPU/RAM, free room, biggest pods first |
+| `> topology` | Topology: a **heat grid of every node** (one cell per node, shaded and colored by pressure: `░` `▒` `▓` `█`, `!` for a node condition, `✗` for NotReady) above the node list. Each node is one row with its **reserved and observed** CPU/RAM gauges; the selected node expands to its capacity (free room included) and its pods, biggest first, with request and observed usage per pod. `↑`/`↓` or a click on a cell select a node, `Enter` opens its pods, `s`/`S` or a click on a column title sort (hottest first by default), `w` keeps the nodes under pressure, `/` finds a node or the node that runs a pod. Usage comes from Prometheus and reads "unavailable" without it; the heat then counts reserved requests only. A node whose pods are not all sampled shows its usage as a lower bound (`≥`) |
 | `> events` | Events **timeline**: a time axis per object, warnings highlighted (`w` = warnings only, `k` = kind filter, **`t` = time scale**: 5m/15m/1h/6h/24h/all — zoom in to separate a burst, out to see the whole retention); the header shows the **event and object counts** for the current scale; lanes take at most a third of the height so the detail list stays usable; **an OOMKilled pod is flagged on its event row** and the selected event names why that pod last stopped; the selected event's message shows in full below the list, `Enter` opens the referenced object |
 | `> failures` | Failure diagnostics **grouped by failure type** (CrashLoopBackOff, OOMKilled, evictions, restarts, unschedulable — with the scheduler's reason), error groups first; `↑`/`↓` select, `Enter` opens the pod, `w` errors only |
 | `> usage` | Usage (from the pods or deployments list): **CPU and memory side by side** — values, gauges relative to the top consumer; per-deployment rows aggregate their pods; sortable/filterable like every table |
@@ -195,6 +195,14 @@ pause the follow), `gg` goes to the first line, `G` back to the tail, `h`/`l`
 scroll long lines sideways. `Esc` leaves the logs, then `h` `h` walks back up
 to the deployments. `L` opens the logs straight from a list.
 
+**Find the hot node, or the node that runs a pod**
+`>` then `topology`: the grid shows every node at once, hottest first. Click
+a cell (or move with `↑`/`↓`) to expand that node; `w` hides the calm ones.
+To locate a pod, `/` then part of its name: the nodes that run a match are
+marked in the grid and the matching pods show under their node (`n`/`N`
+walk them, a click selects the node). Space-marked nodes, pods or workloads
+on the list narrow the topology to them.
+
 **Find text anywhere**
 `/` behaves the same everywhere: on row views it filters (the committed query
 stays visible as a header chip); on content views (describe/YAML, logs, Helm
@@ -279,7 +287,10 @@ Prometheus is the single metrics source (gauges, 1-hour trend charts, top
 consumers). The in-cluster Prometheus is **auto-discovered per context** and
 reached through the Kubernetes API server proxy — no port-forward needed.
 Override with `--prometheus-url`. Without a reachable Prometheus, usage visuals
-show an explicit “unavailable” state; everything else keeps working.
+show an explicit “unavailable” state; everything else keeps working. The
+topology's "used" figures are the sum of the observed usage of the pods shown
+on each node (the same pods its reserved requests count), read with two
+queries whatever the cluster size.
 
 ## Configuration
 
