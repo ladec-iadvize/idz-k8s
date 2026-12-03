@@ -191,11 +191,15 @@ func (m Model) fetchDiag() tea.Cmd {
 
 func (m Model) fetchTopology() tea.Cmd {
 	cl, ns := m.client, m.client.Namespace
+	observe := m.topologyObserver() // marks scope + observed usage
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		nodes, err := cl.Topology(ctx, ns)
-		return topologyMsg{nodes: nodes, err: err}
+		if err != nil {
+			return topologyMsg{err: err}
+		}
+		return observe(ctx, nodes)
 	}
 }
 

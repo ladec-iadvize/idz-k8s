@@ -448,9 +448,9 @@ Task: "TUI launch→list→detail→logs + secret masking in tests/tui/inspect_t
 
 ### Phase N2: Topology rework (FR-013 vNext, US4 — all three directions)
 
-- [ ] T109 [US4] Data: per-node and per-pod OBSERVED usage from Prometheus alongside reserved requests (`internal/metrics`, extend `model.TopologyNode`/`TopologyPod` with used values + an explicit unavailable state — FR-021, never estimated)
-- [ ] T110 [US4] UI: topology opens on a pressure-colored heatmap/grid of all nodes; node entries collapsed to header + gauges (reserved AND used); the selected node expands to its pod table; Enter keeps drilling to the node's pods; `handleMouse` mapping + geometry tests updated TOGETHER (geometry is sacred)
-- [ ] T111 [P] [US4] Tests: expand/collapse + selection cells tests, no-Prometheus → "unavailable" (never a color guess), scale guard at 100 nodes / 5,000 pods (SC-023, extend `TestScaleListAndTopology`)
+- [X] T109 [US4] Data: per-node and per-pod OBSERVED usage from Prometheus alongside reserved requests (`internal/metrics`, extend `model.TopologyNode`/`TopologyPod` with used values + an explicit unavailable state — FR-021, never estimated)
+- [X] T110 [US4] UI: topology opens on a pressure-colored heatmap/grid of all nodes; node entries collapsed to header + gauges (reserved AND used); the selected node expands to its pod table; Enter keeps drilling to the node's pods; `handleMouse` mapping + geometry tests updated TOGETHER (geometry is sacred)
+- [X] T111 [P] [US4] Tests: expand/collapse + selection cells tests, no-Prometheus → "unavailable" (never a color guess), scale guard at 100 nodes / 5,000 pods (SC-023, extend `TestScaleListAndTopology`)
 
 ### Phase N3: Datadog logs deep-link (FR-039, US17)
 

@@ -177,3 +177,38 @@ func sortPodsByFootprint(pods []model.TopologyPod, allocCPU, allocMem float64) {
 		return pods[i].Name < pods[j].Name
 	})
 }
+
+// ScopeTopology narrows a topology to a marked selection (marks scope the
+// analysis views): keepNodes holds node names, keepPods "namespace/name"
+// keys, nil meaning no restriction; given both, a node must pass both (marks
+// are of one type at a time, so this only narrows). Reserved totals are recomputed from the
+// pods kept, so the gauges describe exactly the pods shown; a pod
+// restriction drops the nodes it leaves empty.
+func ScopeTopology(nodes []model.TopologyNode, keepNodes, keepPods map[string]bool) []model.TopologyNode {
+	if keepNodes == nil && keepPods == nil {
+		return nodes
+	}
+	out := make([]model.TopologyNode, 0, len(nodes))
+	for _, n := range nodes {
+		if keepNodes != nil && !keepNodes[n.Name] {
+			continue
+		}
+		if keepPods != nil {
+			pods := make([]model.TopologyPod, 0, len(n.Pods))
+			n.ReqCPU, n.ReqMem = 0, 0
+			for _, p := range n.Pods {
+				if keepPods[p.Namespace+"/"+p.Name] {
+					pods = append(pods, p)
+					n.ReqCPU += p.CPUReq
+					n.ReqMem += p.MemReq
+				}
+			}
+			if len(pods) == 0 {
+				continue
+			}
+			n.Pods = pods
+		}
+		out = append(out, n)
+	}
+	return out
+}

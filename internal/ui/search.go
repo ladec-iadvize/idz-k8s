@@ -99,6 +99,7 @@ func (m *Model) searchTarget() (*viewport.Model, string) {
 func (m *Model) clearSearch() {
 	m.searchQuery, m.searchInput = "", ""
 	m.searchHits, m.searchIdx = nil, 0
+	m.topoSyncSearch()
 	if vp, raw := m.searchTarget(); vp != nil {
 		vp.SetContent(raw)
 	}
@@ -107,6 +108,7 @@ func (m *Model) clearSearch() {
 
 // applySearch highlights every match and (optionally) jumps to the first.
 func (m *Model) applySearch(jumpFirst bool) {
+	m.topoSyncSearch() // the topology reveals matching pods of collapsed nodes
 	vp, raw := m.searchTarget()
 	if vp == nil {
 		return

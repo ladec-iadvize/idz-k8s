@@ -64,6 +64,17 @@ records the interaction rules and the stable core bindings, not every key.
 |-----|--------|
 | `t` | Cycle the time scale (5m/15m/1h/6h/24h/all) — filters AND rescales, counts visible |
 
+## Topology (FR-013)
+
+| Key | Action | Mouse equivalent |
+|-----|--------|------------------|
+| `↑`/`↓` | Select the previous/next node (grid cell and list row move together); the selected node expands | click a grid cell, a node row, or any line under a node |
+| `Enter` | Drill to the selected node's pods | double-click |
+| `s` / `S` | Cycle the sort (pressure → node → pods → CPU req → CPU used → MEM req → MEM used) / reverse it | click a column title |
+| `w` | Nodes under pressure only (≥ 70 % or a node condition) | — |
+| `/`, `n`/`N` | Search nodes AND pods: matching pods show under their collapsed node, matching nodes are marked in the grid | — |
+| `PgUp`/`PgDn`, `Home`/`End` | Scroll the node list (the selection stays) | wheel |
+
 ## Vim mode (`--vim` or `vim: true`, FR-038)
 
 Off by default: without the option every binding above is unchanged
