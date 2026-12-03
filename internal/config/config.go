@@ -66,6 +66,9 @@ type Config struct {
 	ReadOnlyContexts  ContextGlobs `yaml:"readOnlyContexts,omitempty"`
 	// Vim selects the vim keymap at startup, like the --vim flag (FR-038).
 	Vim bool `yaml:"vim,omitempty"`
+	// ClipboardMaxBytes caps what the copy palette sends over OSC 52
+	// (FR-041). 0 = the built-in conservative default (clip.DefaultMaxBytes).
+	ClipboardMaxBytes int `yaml:"clipboardMaxBytes,omitempty"`
 }
 
 // Datadog is the logs deep-link setup: the site and one query template per

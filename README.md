@@ -79,6 +79,7 @@ config file), `--vim` (vim keymap, see [Interaction](#interaction); also
 | in logs: `w` / `←` `→` / `ctrl+l` / `M` | `w` folds long lines onto the next line (wrap); `←`/`→` shift the view sideways 20 columns at a time when wrapping is off; **`ctrl+l` clears what is buffered** (the stream keeps running); **`M` inserts a timestamped separator** — mark the stream, trigger something, read only what came after. `Space` pauses the follow, `End` resumes at the tail |
 | in logs: `p` / `t` / `T` / `ctrl+s` | **`p` shows the previous instance** of the container — what it printed before it died (`kubectl logs --previous`), with why and when it ended; a pod that never restarted says "no previous instance", and on a workload each pod answers for itself. **`t` cycles a time window** (5m / 15m / 1h / all) and reloads the stream from there. **`T` shows the timestamps** (the API's, in local time) without reloading anything. **`ctrl+s` saves the buffer** as displayed, without colors, to `<namespace>_<object>_<time>.log` in the current directory. Lines that declare a warning or error level are colored. The line above the logs shows the instance, the window, the timestamps (three clickable chips), how many lines are loaded and since when |
 | `D` | **Open the selection's logs in Datadog** (browser): a pod → that pod; a Deployment/StatefulSet/DaemonSet/Job/CronJob → all its pods; a namespace → the whole namespace. Also in the `a` palette (`datadog`, and `datadog-parent` inside a drilled list). idz-k8s only builds the URL — it never calls Datadog; your browser session does the login. No browser (SSH)? The URL is shown to copy |
+| `Y` | **Copy palette**: puts on the clipboard what the screen shows — the selection's name, `namespace/name`, YAML and the equivalent `kubectl` command (context and namespace spelled out); the table as **Markdown, CSV or TSV** (visible columns, current filter and sort, only the marked rows when some are marked); on a content view (YAML, describe, logs, diff, Helm values, analysis views) the **whole content**, not just the window — for logs, the buffer and the matching `kubectl logs`. Works over SSH (OSC 52). Secret values are copied masked unless revealed with `x` on that screen. The status line says what was copied and how much; a copy too large for the terminal is refused, never truncated |
 | `a` | **Actions palette** (admin): the actions the selection supports — scale, rolling restart, port-forward, **shell into the pod** (bash, sh fallback), cordon/uncordon, suspend/resume, **trigger a CronJob now**, edit, delete; Helm releases get rollback/uninstall. Mark several rows with `Space` and the palette adds **bulk actions** on the whole marked set — scale to one replica count, rolling restart, cordon/uncordon, suspend/resume, delete. Every mutation asks for confirmation (`Enter` confirm · `Esc` cancel) and the modal names the context. On a **protected context** the destructive ones ask you to type the target's name; on a **read-only** one the mutating actions stay listed, marked unavailable with the reason |
 | `e` | Edit the selection's YAML in `$KUBE_EDITOR`/`$EDITOR`. **Save, then close the file/tab** — the edit is applied when the editor releases it, as a patch of what you changed (concurrent changes to other fields survive). GUI editors get `--wait` added automatically; an unchanged file sends nothing |
 | `> topology` | Topology: pods per node, reserved vs allocatable CPU/RAM, free room, biggest pods first |
@@ -130,7 +131,8 @@ identically **from every view**.
   `R` resets the current type to its defaults.
 - **Mouse**: click to select, double-click to open, wheel to scroll, click
   column headers to sort, click header chips (ctx/ns/type) and footer shortcut
-  labels to trigger them. `m` toggles mouse capture to select/copy text.
+  labels to trigger them. `m` toggles mouse capture to select text by hand;
+  `Y` copies names, YAML, commands and whole tables without selecting anything.
 - Pickers and filters open as **centered modals** over the current view.
   **`/` works everywhere, the same way**: it filters row views (lists, Helm
   releases, events, sizing table) and searches content views vim-style
@@ -234,6 +236,26 @@ has one and names the pods that have none.
 `:secret`, then `Enter` (or `y`) to open its YAML: values are masked; `x`
 toggles the reveal. Nothing is ever written to disk or logs.
 
+**Paste a table into a ticket**
+Filter and sort the list until it shows what you want (`/`, `s`), optionally
+mark the rows that matter with `Space`, then `Y` → `markdown` (`csv` and `tsv`
+for a spreadsheet). The status line confirms: `✓ copied 42 rows as Markdown`.
+The usage, sizing, containers, Helm and events tables export the same way.
+
+**Hand someone the command behind what you see**
+`Y` → `kubectl` on a row copies
+`kubectl --context <ctx> -n <ns> get <resource> <name> -o yaml`; in the logs
+view it copies the `kubectl logs` command reading the same stream, previous
+instance (`p`), time window (`t`) and timestamps (`T`) included.
+
+**Copy logs or a whole YAML**
+In the logs view, `Y` → `content` copies the buffer (up to 5,000 lines, plain
+text, pod prefixes kept) — press `ctrl+l` first if you only want what happens
+next. On a YAML or describe view, `content` is the whole document and
+`visible` the lines on screen. If the status line answers `not copied: … over
+the … OSC 52 limit`, nothing was sent: in logs, `tail` copies the most recent
+lines that fit; elsewhere narrow the content, or see `clipboardMaxBytes` below.
+
 **Check if an app is right-sized**
 `:deploy` then `z`: one row per workload, worst first, with usage-vs-request
 gauges. `Enter` on a row opens the detailed panel (average and peak bars
@@ -285,6 +307,23 @@ savedViews:                # named views ('V')
     namespace: ""
     sortCol: RESTARTS
     filter: api
+```
+
+### Copy palette (`Y`)
+
+The copy goes through the terminal (OSC 52), so the terminal decides: it must
+allow applications to write the clipboard (iTerm2: *Settings → General →
+Selection → Applications in terminal may access clipboard*; tmux:
+`set -s set-clipboard on`). A terminal that ignores the sequence sends nothing
+back, so idz-k8s cannot detect it — if a paste comes out empty, check that
+setting first.
+
+Terminals also cap how much they accept. idz-k8s refuses anything over
+74,994 bytes (a 100,000-byte escape sequence) rather than send a copy the
+terminal might cut. When yours takes more, raise the limit:
+
+```yaml
+clipboardMaxBytes: 1048576   # bytes of text per copy; unset = 74994
 ```
 
 ### Datadog logs link (`D`)
@@ -383,6 +422,9 @@ version: they show up by default so an update never ships invisible features.
   is added without it; an unclassified action is handled as destructive.
 - Secrets are **masked by default** (explicit reveal only); nothing sensitive
   is ever persisted or logged.
+- The copy palette (`Y`) hands your terminal what the screen shows, nothing
+  more: masked Secret values stay masked, and a copy over the size limit is
+  refused whole instead of truncated.
 - The Datadog link is a URL handed to your browser — idz-k8s makes no call to
   Datadog and holds no Datadog key.
 - Graceful degradation: no color (`NO_COLOR`), no mouse, unreachable

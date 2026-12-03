@@ -257,6 +257,8 @@ func (m Model) pickerLabel() string {
 		return "analysis views (type to filter)"
 	case pickAction:
 		return "actions — " + m.actionFor
+	case pickCopy:
+		return "copy — " + m.cp.title
 	default:
 		return "select"
 	}
@@ -421,6 +423,8 @@ func (m Model) pickerSelect() (tea.Model, tea.Cmd) {
 			}
 		}
 		return m.goBack()
+	case pickCopy:
+		return m.copySelect(choice)
 	case pickView:
 		switch choice {
 		case saveViewLabel:

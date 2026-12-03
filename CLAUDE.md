@@ -96,6 +96,7 @@ internal/kube     client-go (discovery incl. CRDs, lists via shared-informer cac
 internal/metrics  Prometheus — the ONLY metrics source (instant + 1h range, API-proxy autodiscovery)
 internal/helm     Helm release storage reader + rollback/uninstall actions (UI-confirmed)
 internal/datadog  Datadog Logs deep-link URL builder — pure, NEVER imports net/http
+internal/clip     copy-palette builders (table encoders, kubectl command lines, OSC 52 limit) — pure
 internal/model    toolkit-agnostic domain types — no client-go, no Bubble Tea imports
 internal/ui       Bubble Tea (app.go state machine, listview.go type-aware lists, theme/, keys/)
 tests/            unit + integration (fakes only) + tui (teatest) — NEVER require a live cluster
@@ -444,6 +445,49 @@ Off by default, and the default keymap must not move because of it
   line off the screen.
 - `gg` is a chord: a lone `g` is remembered for `vimChordTimeout` and any
   other key cancels it. Tests drive the clock through `vimClock`.
+
+## Copy palette ('Y') — owner request 2026-12-03 (FR-041)
+
+`Y` opens a palette (`pickCopy`, same modal as '>' and 'a') whose entries
+depend on the screen (`copyEntries` in `internal/ui/copy.go`); the table
+exports live in `copytable.go`, the encoders and command lines in the pure
+`internal/clip` (`TestPackageStaysPure`). Rules that are easy to break:
+
+- **Copy what is displayed, never more.** Tables come from the rows the view
+  already rendered (`m.win.rows`, the house tables' rows), so filter, sort,
+  column choice and marks apply for free. Content views come from `vpRaw`,
+  logs from `logBuf` — never from a viewport's `View()`, which is windowed,
+  folded by 'w' and shifted by ←/→ (`visible` is the one entry that wants
+  exactly that).
+- **Secrets**: masked unless `x` revealed it on the Secret's own YAML view.
+  `copyRevealed` asks the SCREEN (renderDetail's "REVEALED" banner), not the
+  `revealSecret` flag alone: the flag outlives its view (a describe opened
+  from an analysis view keeps it and shows no value). Any new entry that reads an
+  object must go through `copyYAML` or the displayed content;
+  `TestMaskedSecretNeverReachesTheClipboard` builds EVERY entry of the
+  palette and fails on a leak. Table cells equal to a Secret value are masked
+  too (a custom `.data.<key>` column shows it in the list).
+- **All or nothing.** `copyOut` refuses a payload over the limit
+  (`clipboardMaxBytes`, default `clip.DefaultMaxBytes`) and says its size.
+  Never trim to fit: a silently shortened table in a ticket is worse than no
+  copy. The one partial entry is the logs' `tail`, offered next to the
+  refused `content` and labeled with its line count. OSC 52 has no
+  acknowledgement — the status line reports what was SENT, and there is
+  nothing to read back.
+- The transport is `tea.SetClipboard`; tests swap it with `WithClipboard` /
+  `m.cp.write`, and `tests/tui/copy_test.go` reads the real sequence.
+- A new screen gets `Y` in its footer and help for free (`withCopyKey`
+  wraps `defaultScreenKeymap`, so both keymaps get it); a new table gets
+  exports by calling `copyTableEntries` from `copyEntries`. `Y` never pushes
+  a footer that fits past the terminal's edge: on the logs at 120 columns it
+  is in the help only (`TestLogsFooterFitsAndSaves`).
+- Logs: the copied text is line for line what `ctrl+s` saves (`logLineView`,
+  timestamps when shown), and the kubectl command is built from `m.logx`
+  (target, previous instance, window, timestamps). A new stream option goes
+  into `copyKubectlLogs` and `clip.LogStream` too.
+- House-table exports drop bar-only columns and prefix repeated titles with
+  their group (`CPU AVG`); the events export carries absolute UTC times and
+  full messages, because an age or a cut message means nothing once pasted.
 
 ## Testing conventions
 

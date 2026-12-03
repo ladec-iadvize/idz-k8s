@@ -63,6 +63,7 @@ const (
 	pickView
 	pickPalette
 	pickAction
+	pickCopy
 )
 
 // Sentinel options of the views picker (US8).
@@ -390,6 +391,7 @@ type Model struct {
 
 	// Protected and read-only contexts (FR-048, guard.go).
 	guard guardState
+	cp    copyState // 'Y' copy palette (FR-041, copy.go)
 }
 
 // colItem is one entry of the column chooser.
@@ -1142,6 +1144,8 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		// The views palette replaces every per-view shortcut (owner
 		// decision 2026-07-12) and opens from anywhere.
 		return m.openPalette()
+	case hit(msg, m.keys.Copy):
+		return m.openCopy()
 	case hit(msg, m.keys.Jump):
 		return m.openPicker(pickType)
 	case hit(msg, m.keys.Namespace) && !m.searchNavActive():
@@ -2201,7 +2205,8 @@ func (k keymapView) FullHelp() [][]key.Binding { return k.full }
 // (detail, logs, topology, failures, top, picker) only expose scroll/back/quit
 // (plus their own action) — the list-only shortcuts (context, namespace,
 // topology, failures…) are hidden there since they are not active.
-func (m Model) defaultScreenKeymap() keymapView {
+func (m Model) defaultScreenKeymap() (km keymapView) {
+	defer func() { km = m.withCopyKey(km) }() // 'Y' is advertised on every screen
 	k := m.keys
 	// Mouse toggle rides along the nav group so it shows in every help overlay
 	// (copy/paste is needed from any view).

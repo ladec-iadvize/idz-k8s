@@ -17,6 +17,7 @@ records the interaction rules and the stable core bindings, not every key.
 | `:`                          | Jump to a resource type                                                                                                                                                                                                                                                    | click resource-type tab      |
 | `/`                          | One consistent behavior everywhere: filters row views (lists, Helm releases, events, sizing table) and searches content views with highlighting (describe/YAML, logs, failures, topology, posture, connectivity, access, diff, Helm detail), then `n`/`N` navigate matches | click filter field           |
 | `Tab` / `→` (in a `/` field) | Reopening `/` starts EMPTY; the last committed query shows as a faint ghost — `Tab`/`→` accepts it (also completes a typed prefix). Esc never replaces the recalled query (owner request 2026-11-09)                                                                       | —                            |
+| `Y`                          | Copy palette (FR-041), from every view: selection name / `namespace/name` / YAML / `kubectl` command, the table on screen as Markdown, CSV or TSV, a content view's full content (logs: the buffer). OSC 52; no confirmation (not a mutation). In a typing mode `Y` is text | click the `Y copy` footer label |
 | `Tab` / `Shift+Tab`          | Move focus between panes                                                                                                                                                                                                                                                   | click target pane            |
 
 ## Navigation (lists & views)
@@ -140,5 +141,8 @@ in the local config file and tolerate invalid entries (FR-025).
   and before the vim motions in vim mode.
 - Secret reveal is an explicit key on a masked field (masked by default, no extra
   gate) — FR-015.
+- What the copy palette sends is what the screen shows: Secret values masked
+  unless revealed on that screen, and nothing truncated — a payload over
+  `clipboardMaxBytes` is refused with its size (FR-041).
 - The help overlay lists exactly the bindings active in the current view, generated
   from the same keymap source (FR-010).

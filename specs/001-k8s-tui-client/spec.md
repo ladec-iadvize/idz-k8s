@@ -531,6 +531,34 @@ without color codes.
 
 ---
 
+### User Story 20 - Copy palette (Priority: P2) *(owner request 2026-12-03)*
+
+An operator pastes what the tool shows into tickets, chat and terminals all
+day: a pod name, an object's YAML, the kubectl command that reproduces the
+view, a table of rows, a stretch of logs. One palette (`Y`) puts any of them
+on the system clipboard — exactly as displayed, over the terminal itself, so
+it also works through SSH.
+
+**Why this priority**: The only way out of the interface was to turn the mouse
+off and select by hand, which cuts columns and drags borders along. Getting
+data out is a daily gesture, not a corner case.
+
+**Independent Test**: On a filtered, sorted list with two marked rows, open the
+copy palette and copy the table as Markdown: the clipboard holds exactly those
+two rows with the visible columns in their order. On a Secret, copy its YAML:
+the clipboard holds the masked value.
+
+**Acceptance Scenarios**:
+
+1. **Given** a list (drilled or not) with a selected row, **When** the operator opens the copy palette, **Then** it offers the selection's name, its `namespace/name`, its YAML and the equivalent `kubectl` command, with context and namespace spelled out.
+2. **Given** any table (main list, usage, sizing, containers, Helm releases, events), **When** the operator copies it as Markdown, CSV or TSV, **Then** the clipboard holds the visible columns in their order with the current filter and sort applied, without styling — and only the marked rows when some are marked.
+3. **Given** a content view (YAML, describe, logs, diff, Helm values, analysis views), **When** the operator copies its content, **Then** the clipboard holds the whole content, not only the lines on screen; for logs it is the buffer, and the matching `kubectl logs` command is offered.
+4. **Given** a Secret, **When** anything is copied from a screen where its values are masked, **Then** the clipboard holds the masked values; the values leave only after an explicit reveal on that screen.
+5. **Given** a payload larger than the configured clipboard limit, **When** the operator copies it, **Then** nothing is sent and the tool says how large it is and what the limit is — it never sends a truncated copy.
+6. **Given** a successful copy, **Then** the status line says what was copied and how much, and no confirmation was asked (copying changes nothing in the cluster).
+
+---
+
 ### Edge Cases
 
 - What happens when the cluster is unreachable or the connection drops mid-session? Clear connection status; recover/reconnect without crashing.
@@ -552,6 +580,8 @@ without color codes.
 - What happens when the previous instance is asked for and the pod's status cannot tell whether one exists (no container named on a multi-container pod, pod read denied)? The log request is made anyway and the API's own answer — logs or error — is shown; the tool claims nothing about the instance.
 - What happens when a time window or a previous instance holds more lines than the buffer? Only the most recent lines are loaded, and the header gives the time of the oldest one, so the operator sees how far back the view really goes; when live lines later push older ones out of the buffer, the header says that the oldest were dropped. The window is never presented as complete when it is not.
 - What happens when a log line was already colored by the application? It is displayed as it came; the tool adds no color of its own on top.
+- What happens when the terminal ignores clipboard sequences, or caps them below the tool's limit? The tool cannot know (the terminal does not answer); the documentation says which terminal setting allows it, and the limit is configurable. A payload over the limit is refused whole, never truncated.
+- What happens when marked rows are hidden by the current filter? A table export follows what is visible: with no marked row on screen, the visible rows are exported.
 
 ## Requirements *(mandatory)*
 
@@ -596,6 +626,7 @@ without color codes.
 - **FR-037** *(v3.11, owner request 2026-08-27)*: The operator MUST be able to mark several rows and act on them at once. Marks scope the analysis views, and marked workloads get bulk admin actions (delete, rolling restart, scale) in the actions palette under the FR-012 contract: at most one value prompt for the whole batch — pre-filled only when every target already agrees on the value, otherwise empty — then ONE confirmation step naming every target, then one API call per object. Partial failures MUST be reported per target (never a blanket success), and a fully successful bulk action consumes the marks.
 - **FR-038** *(owner request 2026-09-04; `--vim` flag, `vim: true` in the config file)*: The client MUST offer a full vim keymap — hjkl navigation (including l = open/right and h = back), gg/G top/bottom, half- and full-page motions — active ONLY when the tool is launched with a dedicated option; without it, the default bindings are exactly unchanged. Every action displaced by a vim motion keeps an explicit alternative in vim mode (no capability lost in either keymap), the help overlay always reflects the ACTIVE keymap (FR-010), and every binding in both keymaps carries help text. Using vim as the external editor for the edit flow MUST work (suspend/resume of the interface). The motions MUST apply to every navigable surface (lists, tables, content views, logs, and a picker's list where they do not break typing); in every typing mode the vim letters MUST remain text, and no vim key may confirm a mutation (FR-012).
 - **FR-039** *(vNext, owner request 2026-09-04)*: The client MUST provide a deep-link to the operator's external log platform (Datadog): a shortcut and an actions-palette entry that open the OS browser on the platform's log view scoped to the current selection (pod, or workload/namespace level). The destination site and the query template MUST be configurable in the config file (sensible defaults provided). The tool only hands a URL to the browser — it MUST NOT send any data to the platform or proxy its content. When no valid link can be built (unset config, unresolvable selection), the client states it explicitly and never opens a guessed URL.
+- **FR-041** *(owner request 2026-12-03)*: The client MUST offer a copy palette (one key, `Y`, from every view; same modal as the views and actions palettes) that puts on the system clipboard, through the terminal's own clipboard channel so that it works over SSH: (a) for a selected row, its name, its `namespace/name`, its YAML and the equivalent `kubectl` command with context and namespace always explicit; (b) the table on screen — main list and the usage, sizing, containers, Helm-release and event tables — as Markdown, CSV or TSV, with the visible columns in their order, the current filter and sort applied, only the marked rows when marks are on screen, and no styling; (c) for a content view, its full content rather than the visible window — for logs the buffer, plus the matching `kubectl logs` command. What is copied is what is displayed: Secret values leave masked unless revealed on that screen (FR-015). A payload over the clipboard size limit (configurable) is refused with its size and never truncated. Copying is not a mutation and asks no confirmation; the status line confirms what was copied and how much.
 - **FR-042** *(owner batch 2026-12-03, extends FR-005 and FR-034)*: From the logs view the operator MUST be able to (a) read the logs of the PREVIOUS terminated instance of the container, with an explicit state when there is none and a header that says which instance is shown; in a merged workload view each pod answers for itself and the pods without a previous instance are named; (b) show or hide the API's timestamp of each line without reloading the stream; (c) restrict the stream to a time window (5m / 15m / 1h / all), which reloads it from that point, the header showing the active window and how far back the loaded lines go; (d) see the lines that DECLARE a warning or error level in the corresponding color — detection reads only a level token ahead of the message or a JSON/logfmt level field, never the message itself, never alters the text, and leaves lines readable without color; (e) save the buffer as displayed, without color codes, to a file named after the namespace, the object and the time in the current directory, with the path shown and any write failure reported explicitly. Wrap, sideways scroll, separators, clear, pause and search keep working on all of it.
 - **FR-047** *(owner batch 2026-12-03)*: The list of a custom resource MUST show the printer columns its CustomResourceDefinition declares for the served version, as `kubectl get` does: priority 0 columns by default, priority > 0 columns (kubectl's `-o wide`) available in the column chooser. `date` columns render as an age and sort by the real instant, `integer` and `number` columns sort by value, every cell is filterable like any visible cell, and a value absent from an object renders as an explicit "-" (FR-021). The definition is read once per type and per cluster connection, never per row or per frame. When it cannot be read (forbidden, aggregated API without a CRD) or declares no column, the list keeps the generic columns. Built-in kinds that only had the generic columns (StatefulSet, DaemonSet, ReplicaSet, PodDisruptionBudget, ServiceAccount, StorageClass, NetworkPolicy, EndpointSlice, Event, RoleBinding and ClusterRoleBinding, IngressClass, PriorityClass) get the columns of `kubectl get -o wide`; whatever kubectl does not print by default stays off until chosen. Saved view prefs keep their semantics (FR-025): columns new to a type appear next to a saved arrangement, and custom label and field columns keep working beside them.
 
@@ -646,6 +677,7 @@ without color codes.
 - **SC-022** *(FR-038)*: With the vim option, 100% of the capabilities reachable in the default keymap remain reachable, and every binding of the active keymap appears in the help overlay; without the option, the default keymap is byte-for-byte unchanged (regression-tested).
 - **SC-023** *(vNext)*: On a 100+ node cluster, the topology overview fits the screen without scrolling through pod walls, and the operator reaches any node's pod detail in ≤ 2 interactions with no perceptible freeze (SC-005 scale).
 - **SC-024** *(vNext)*: From a selected pod, the operator reaches the correctly-scoped external log view in 1 interaction; in 100% of unconfigured/unresolvable cases the tool states why instead of opening a wrong URL; the tool itself performs zero network calls to the log platform.
+- **SC-030**: From any view the operator puts the selection's name, YAML, kubectl command or the table on screen on the clipboard through one palette, without leaving the view; a table export matches the visible rows and columns exactly (filter, sort, marks); in 100% of cases a masked Secret value is absent from the clipboard payload; a payload over the limit sends nothing rather than a truncated copy.
 - **SC-031** *(owner batch 2026-12-03)*: From the logs of a restarted container, the operator reads what the previous instance printed in 1 interaction; in 100% of cases where no previous instance exists the view says so and shows no line of the running instance; toggling timestamps never reloads the stream; 0 lines are colored for a level word that appears only inside their message; a saved file contains 0 terminal color codes and never replaces an existing file.
 - **SC-036**: For a custom resource whose CRD declares printer columns, 100% of its priority 0 columns are visible in the list with no configuration, for exactly one CRD read per type and per cluster connection; in 100% of the cases where the CRD cannot be read, the objects are still listed with the generic columns; a list of 5,000 custom objects still sorts and filters with no perceptible delay (SC-005 scale).
 

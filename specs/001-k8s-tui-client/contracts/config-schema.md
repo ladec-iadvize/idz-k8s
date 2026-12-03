@@ -20,6 +20,7 @@ lastType: apps/v1/deployments    # resource type key restored at startup
 loginCommand: ""                 # command run when credentials are rejected (never a credential)
 protectedContexts: ["prod-*"]    # globs on the kube context name (FR-048); destructive actions ask for a typed confirmation
 readOnlyContexts: []             # globs on the kube context name (FR-048); every mutating action is refused
+clipboardMaxBytes: 74994         # int; largest text one copy sends over OSC 52 (FR-041); unset/0 → 74994
 viewPrefs:                       # per-type view customization (US8, FR-024/FR-025)
   <type key>:                    # e.g. v1/pods, apps/v1/deployments
     columns: [NAME, "label:team", "field:.spec.nodeName"]  # display order; built-in titles, label:<key>, field:.<path>
@@ -56,6 +57,7 @@ savedViews:                      # named arrangements (US8)
 | `lastContext` | string | unresolved at runtime → fall back to kubeconfig current-context |
 | `protectedContexts`, `readOnlyContexts` | list of globs on the context name: `*`, `?`, `[…]`, anchored, case-sensitive; `*` also crosses `/` (EKS ARN context names). A single scalar is read as a one-item list; blank items are dropped | absent/empty → no context is protected or read-only. A malformed glob matches EVERY context (a typo fails towards more protection) and the refusal message names it. Anything but a list or a scalar → the file does not parse (see Load/save) |
 | `vim` | bool | not a bool → the file does not parse → defaults (vim off). Read at startup only; `--vim`/`--vim=false` wins for the run |
+| `clipboardMaxBytes` | integer > 0, bytes of text | absent/≤ 0 → 74994 (a 100,000-byte OSC 52 sequence). A copy over the limit is refused with its size, never truncated |
 | `datadog.site` | Datadog site host (`datadoghq.eu`, `us5.datadoghq.com`…) or `off` | not a site → explicit message on use, no link |
 | `datadog.window` | Go duration or `Nd`, > 0 | invalid → explicit message on use, no link; unset → 1h |
 | `datadog.*Query` | template; placeholders `{namespace}` `{pod}` `{name}` `{kind}` `{context}` `{owner}` | unknown/empty placeholder → explicit message on use, no link. Defaults stay in code (not written to the file) |

@@ -120,6 +120,9 @@ func TestConfigSchemaIsAllowlisted(t *testing.T) {
 		"ProtectedContexts": true, "ReadOnlyContexts": true,
 		// Vim is a boolean: which keymap to start with (FR-038).
 		"Vim": true,
+		// ClipboardMaxBytes is a size in bytes (OSC 52 payload limit of the
+		// copy palette, FR-041) — a number, never clipboard content.
+		"ClipboardMaxBytes": true,
 	}
 	tp := reflect.TypeOf(config.Config{})
 	for i := 0; i < tp.NumField(); i++ {

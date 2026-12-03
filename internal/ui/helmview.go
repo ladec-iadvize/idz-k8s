@@ -358,7 +358,7 @@ func (m *Model) renderHelmDetailView() {
 			b.WriteString("\n")
 		}
 		b.WriteString("\n")
-		b.WriteString(m.theme.Faint.Render("tip: press 'm' to disable the mouse and copy text"))
+		b.WriteString(m.theme.Faint.Render("tip: 'Y' copies these values to the clipboard"))
 		m.setHelmHistContent(b.String())
 		m.helmHist.GotoTop()
 		return
