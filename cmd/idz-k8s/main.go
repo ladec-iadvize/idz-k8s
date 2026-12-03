@@ -38,6 +38,7 @@ func main() {
 		showVersion   bool
 		loginCmd      string
 		noLogin       bool
+		readOnly      bool
 	)
 
 	root := &cobra.Command{
@@ -125,6 +126,7 @@ func main() {
 				ui.WithMouse(!noMouse),
 				ui.WithTheme(theme.ForName(cfg.Theme)),
 				ui.WithKikoo(kikoo),
+				ui.WithReadOnly(readOnly),
 			)
 			if noColor {
 				// Same path as the NO_COLOR env convention — Bubble Tea reads
@@ -152,6 +154,7 @@ func main() {
 	f.BoolVar(&kikoo, "kikoo", false, "celebratory ASCII banner (iAdvize green)")
 	f.StringVar(&loginCmd, "login-cmd", "", "command run when credentials are expired (default: derived from the kubeconfig's AWS profile, e.g. 'aws sso login --sso-session …')")
 	f.BoolVar(&noLogin, "no-login", false, "never run a login command automatically")
+	f.BoolVar(&readOnly, "read-only", false, "refuse every mutating action for the whole session, on any context")
 
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)

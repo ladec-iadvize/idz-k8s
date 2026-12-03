@@ -17,6 +17,8 @@ lastContext: prod-eu             # string, optional convenience
 lastNamespace: ""                # "" = all namespaces
 lastType: apps/v1/deployments    # resource type key restored at startup
 loginCommand: ""                 # command run when credentials are rejected (never a credential)
+protectedContexts: ["prod-*"]    # globs on the kube context name (FR-048); destructive actions ask for a typed confirmation
+readOnlyContexts: []             # globs on the kube context name (FR-048); every mutating action is refused
 viewPrefs:                       # per-type view customization (US8, FR-024/FR-025)
   <type key>:                    # e.g. v1/pods, apps/v1/deployments
     columns: [NAME, "label:team", "field:.spec.nodeName"]  # display order; built-in titles, label:<key>, field:.<path>
@@ -51,6 +53,7 @@ savedViews:                      # named arrangements (US8)
 | `prometheusURL` | valid URL | absent/invalid → all usage/trend visuals show "unavailable" (never a crash) |
 | `theme` | one of enum | unknown → `auto` |
 | `lastContext` | string | unresolved at runtime → fall back to kubeconfig current-context |
+| `protectedContexts`, `readOnlyContexts` | list of globs on the context name: `*`, `?`, `[…]`, anchored, case-sensitive; `*` also crosses `/` (EKS ARN context names). A single scalar is read as a one-item list; blank items are dropped | absent/empty → no context is protected or read-only. A malformed glob matches EVERY context (a typo fails towards more protection) and the refusal message names it. Anything but a list or a scalar → the file does not parse (see Load/save) |
 | `datadog.site` | Datadog site host (`datadoghq.eu`, `us5.datadoghq.com`…) or `off` | not a site → explicit message on use, no link |
 | `datadog.window` | Go duration or `Nd`, > 0 | invalid → explicit message on use, no link; unset → 1h |
 | `datadog.*Query` | template; placeholders `{namespace}` `{pod}` `{name}` `{kind}` `{context}` `{owner}` | unknown/empty placeholder → explicit message on use, no link. Defaults stay in code (not written to the file) |
@@ -67,5 +70,10 @@ savedViews:                      # named arrangements (US8)
   own saves are not treated as external changes. In-app changes persist
   immediately, so file and session only race within one refresh interval;
   last writer wins.
+- `protectedContexts` and `readOnlyContexts` are read from the live settings on
+  every use: a reload applies to the header at once and to a confirmation that
+  is already open (Enter is re-checked). A file that does not parse AT STARTUP
+  loads as defaults like any other: the lists are then not applied, and the
+  only trace is the warning on stderr.
 - Forward compatibility: unknown keys are preserved on rewrite where feasible, or
   dropped safely; never crash on an unexpected key.

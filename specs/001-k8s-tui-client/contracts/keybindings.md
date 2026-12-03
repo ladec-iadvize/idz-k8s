@@ -38,6 +38,8 @@ records the interaction rules and the stable core bindings, not every key.
 |-----|--------|
 | `a` | Actions palette for the selection — and, in a drilled list, the PARENT's actions too (even on an empty level). Includes edit (merge apply), scale, rolling restart, delete, cordon/uncordon, suspend/resume/trigger CronJob, port-forward, shell, Helm rollback/uninstall, and the bulk *-marked variants (delete/restart/scale) |
 | `e` | Edit YAML in `$EDITOR` — applied as a merge of original→edited, behind the confirmation contract |
+| (confirmation modal) | `Enter` confirms, `Esc` cancels, every other key is swallowed and the mouse does nothing. On a protected context (FR-048) a destructive action turns the modal into an input: the target's name — or the number of targets for a bulk action — must be typed before `Enter` is accepted |
+| (read-only, FR-048) | `a` still lists the mutating actions, marked unavailable with the reason; selecting one, or pressing `e`, is refused before any call. No key is added or changed |
 
 ## Logs view (FR-005)
 

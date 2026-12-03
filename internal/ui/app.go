@@ -384,6 +384,9 @@ type Model struct {
 	actionList   []actionEntry
 	actionFor    string // palette title, e.g. "Deployment/back"
 	forwards     map[string]*kube.PortForward
+
+	// Protected and read-only contexts (FR-048, guard.go).
+	guard guardState
 }
 
 // colItem is one entry of the column chooser.
@@ -837,6 +840,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.handleDatadogOpened(msg)
 		return m, nil
 
+	case guardRefusedMsg: // read-only refusal of the edit flow (FR-048)
+		m.showRefusal(string(msg))
+		return m, nil
+
 	case adminMsg:
 		if msg.err != nil {
 			m.errMsg = msg.err.Error()
@@ -1271,6 +1278,9 @@ const (
 // handleMouse implements click/double-click/wheel across screens (US7).
 // Row mapping is exact thanks to winTable windowing.
 func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+	if m.guardSwallowsMouse() { // a confirmation is open: its target must not move (FR-048)
+		return m, nil
+	}
 	// Wheel: tables move the selection; viewports scroll natively.
 	ev := msg.Mouse()
 	if _, wheel := msg.(tea.MouseWheelMsg); wheel && (ev.Button == tea.MouseWheelUp || ev.Button == tea.MouseWheelDown) {
@@ -1776,6 +1786,8 @@ func (m Model) render() (string, *caretPos) {
 	}
 
 	switch {
+	case m.confirming && m.guard.typing:
+		input(m.typedConfirmModal())
 	case m.confirming:
 		out = overlayCenter(out, m.confirmModal(), m.width)
 	case m.promptKind != promptNone:
@@ -1982,6 +1994,7 @@ func (m Model) inputModalBox(title, field, hint string, inner int) string {
 		field,
 		m.theme.Faint.Render(padTo(hint, inner)),
 	}
+	lines = m.withContextLine(lines, inner)
 	return m.theme.ModalBorder.Render(strings.Join(lines, "\n"))
 }
 
@@ -2044,7 +2057,7 @@ func (m Model) buildHeaderLine() (string, []clickZone) {
 		}
 	}
 	add(m.theme.AppBadge.Render("⎈ idz-k8s"), "")
-	add(" "+m.theme.Faint.Render("ctx ")+m.theme.CtxVal.Render(ctx), "c")
+	add(" "+m.theme.Faint.Render("ctx ")+m.ctxChip(ctx), "c")
 	add(sep, "")
 	add(m.theme.Faint.Render("ns ")+m.theme.NsVal.Render(ns), "n")
 	add(sep, "")

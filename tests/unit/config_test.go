@@ -115,6 +115,9 @@ func TestConfigSchemaIsAllowlisted(t *testing.T) {
 		// deep-link (FR-039) — the browser's own session authenticates,
 		// no API/app key is ever needed or stored.
 		"Datadog": true,
+		// Globs on kube context NAMES (FR-048): which contexts are
+		// protected or read-only. Names, never credentials.
+		"ProtectedContexts": true, "ReadOnlyContexts": true,
 	}
 	tp := reflect.TypeOf(config.Config{})
 	for i := 0; i < tp.NumField(); i++ {

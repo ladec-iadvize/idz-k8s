@@ -63,8 +63,9 @@ go build -o idz-k8s ./cmd/idz-k8s
 Flags: `--kubeconfig`, `--context`, `-n/--namespace`, `--config`,
 `--prometheus-url`, `--refresh` (seconds), `--theme` (auto/dark/light —
 `auto` follows the terminal background; also persistable as `theme:` in the
-config file), `--no-mouse`, `--no-color`, `--version`, and `--kikoo` (you will know it
-when you see it 💚).
+config file), `--no-mouse`, `--no-color`, `--read-only` (refuse every mutating
+action for the session — see [Protected and read-only contexts](#protected-and-read-only-contexts)),
+`--version`, and `--kikoo` (you will know it when you see it 💚).
 
 ## Views
 
@@ -76,7 +77,7 @@ when you see it 💚).
 | `l` | Live logs — on a workload: **merged logs of all its pods**, color-coded per pod; in the containers view: that container's logs |
 | in logs: `w` / `←` `→` / `ctrl+l` / `M` | `w` folds long lines onto the next line (wrap); `←`/`→` shift the view sideways 20 columns at a time when wrapping is off; **`ctrl+l` clears what is buffered** (the stream keeps running); **`M` inserts a timestamped separator** — mark the stream, trigger something, read only what came after. `Space` pauses the follow, `End` resumes at the tail |
 | `D` | **Open the selection's logs in Datadog** (browser): a pod → that pod; a Deployment/StatefulSet/DaemonSet/Job/CronJob → all its pods; a namespace → the whole namespace. Also in the `a` palette (`datadog`, and `datadog-parent` inside a drilled list). idz-k8s only builds the URL — it never calls Datadog; your browser session does the login. No browser (SSH)? The URL is shown to copy |
-| `a` | **Actions palette** (admin): the actions the selection supports — scale, rolling restart, port-forward, **shell into the pod** (bash, sh fallback), cordon/uncordon, suspend/resume, **trigger a CronJob now**, edit, delete; Helm releases get rollback/uninstall. Mark several rows with `Space` and the palette adds **bulk actions** on the whole marked set — scale to one replica count, rolling restart, cordon/uncordon, suspend/resume, delete. Every mutation asks for confirmation (`Enter` confirm · `Esc` cancel) |
+| `a` | **Actions palette** (admin): the actions the selection supports — scale, rolling restart, port-forward, **shell into the pod** (bash, sh fallback), cordon/uncordon, suspend/resume, **trigger a CronJob now**, edit, delete; Helm releases get rollback/uninstall. Mark several rows with `Space` and the palette adds **bulk actions** on the whole marked set — scale to one replica count, rolling restart, cordon/uncordon, suspend/resume, delete. Every mutation asks for confirmation (`Enter` confirm · `Esc` cancel) and the modal names the context. On a **protected context** the destructive ones ask you to type the target's name; on a **read-only** one the mutating actions stay listed, marked unavailable with the reason |
 | `e` | Edit the selection's YAML in `$KUBE_EDITOR`/`$EDITOR`. **Save, then close the file/tab** — the edit is applied when the editor releases it, as a patch of what you changed (concurrent changes to other fields survive). GUI editors get `--wait` added automatically; an unchanged file sends nothing |
 | `> topology` | Topology: pods per node, reserved vs allocatable CPU/RAM, free room, biggest pods first |
 | `> events` | Events **timeline**: a time axis per object, warnings highlighted (`w` = warnings only, `k` = kind filter, **`t` = time scale**: 5m/15m/1h/6h/24h/all — zoom in to separate a burst, out to see the whole retention); the header shows the **event and object counts** for the current scale; lanes take at most a third of the height so the detail list stays usable; **an OOMKilled pod is flagged on its event row** and the selected event names why that pod last stopped; the selected event's message shows in full below the list, `Enter` opens the referenced object |
@@ -177,6 +178,24 @@ stays visible as a header chip); on content views (describe/YAML, logs, Helm
 values…) it highlights every match — `n`/`N` navigate, the first `Esc` clears,
 the second leaves the view.
 
+**Make production harder to break**
+1. Add `protectedContexts: ["prod-*"]` to the config file (it is picked up
+   while idz-k8s runs).
+2. Switch to a matching context with `c`: its header chip turns into a
+   warning block starting with `⚠`.
+3. `a` → `delete` on a deployment named `back`: the modal names the context
+   and waits for you to type `back` before `Enter` does anything. A bulk
+   delete over 3 marked rows waits for `3`. `Esc` cancels.
+4. A rolling restart, a cordon or a scale to 5 still confirm with `Enter`;
+   a scale to 0 asks for the name.
+
+**Look without touching**
+`idz-k8s --read-only` for one session, or `readOnlyContexts: ["prod-*"]` to
+make it permanent for those contexts. The header chip is tagged
+`[read-only]`; `a` still lists every verb, the mutating ones marked
+`✗ unavailable: read-only (…)`. Selecting one, or pressing `e`, prints the
+reason on the status line and sends nothing to the cluster.
+
 **Reveal a Secret**
 `:secret`, then `Enter` (or `y`) to open its YAML: values are masked; `x`
 toggles the reveal. Nothing is ever written to disk or logs.
@@ -218,6 +237,8 @@ theme: auto
 lastContext: dev-main      # restored on startup
 lastNamespace: ""          # "" = all namespaces (the default scope)
 lastType: apps/v1/deployments
+protectedContexts: ["prod-*"]   # typed confirmation for destructive actions
+readOnlyContexts: []            # every mutating action refused
 viewPrefs:                 # per-type customization ('C', 's', '/')
   v1/pods:
     columns: [NAME, RESTARTS, NODE, STATUS, AGE]
@@ -259,6 +280,35 @@ services) live outside `main`.
 Invalid or stale entries (an unknown column, a type absent from the cluster)
 are ignored gracefully — they never break startup.
 
+### Protected and read-only contexts
+
+Two optional lists of globs on the kube context name (`*`, `?`, `[…]`, the
+same language as the namespace scope; `*` also matches the `/` of an EKS ARN
+context name). Without them nothing changes.
+
+```yaml
+protectedContexts: ["prod-*"]
+readOnlyContexts: ["audit-*"]
+```
+
+| | Protected | Read-only |
+|---|---|---|
+| Header chip | warning block, `⚠ <context>` | `<context> [read-only]` |
+| Delete, bulk delete, Helm uninstall, scale to 0 | type the target's name (the number of targets for a bulk action), then `Enter` | refused |
+| Other mutations: edit, scale, rolling restart, cordon/uncordon, suspend/resume, trigger, Helm rollback | as usual | refused |
+| Shell | as usual | refused: anything can be changed from inside |
+| Port-forward, logs, Datadog link | as usual | as usual: nothing changes in the cluster |
+
+`--read-only` makes the whole session read-only, whatever the context. A
+refusal always says why — the flag, or the glob that matched — and happens
+before any call to the cluster. A context can be in both lists; read-only
+wins.
+
+A malformed glob (`[prod`) matches every context: a typo fails towards more
+protection, and the message names the faulty glob. The lists follow the file
+like every other setting, so an edit applies at the next refresh tick, even
+to a confirmation that is already open.
+
 ### Editing the file by hand (columns included)
 
 The file is a first-class editing surface, not just a store: edit it in your
@@ -293,6 +343,9 @@ version: they show up by default so an update never ships invisible features.
 - **No mutation without confirmation** — every admin action goes through a
   confirmation modal or a value prompt (tested), is attributed to the
   `idz-k8s` field manager, and runs under your own RBAC.
+- **Protected and read-only contexts hold for every action** — each admin
+  action has a class (read, mutating, destructive) and a test fails when one
+  is added without it; an unclassified action is handled as destructive.
 - Secrets are **masked by default** (explicit reveal only); nothing sensitive
   is ever persisted or logged.
 - The Datadog link is a URL handed to your browser — idz-k8s makes no call to
