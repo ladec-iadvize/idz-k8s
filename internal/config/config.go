@@ -59,6 +59,11 @@ type Config struct {
 	// Datadog tunes the logs deep-link (FR-039). Empty fields = built-in
 	// defaults, which stay out of the file so they can evolve.
 	Datadog Datadog `yaml:"datadog,omitempty"`
+	// ProtectedContexts and ReadOnlyContexts are globs on the kube context
+	// name (FR-048, contexts.go): typed confirmation for destructive
+	// actions, or every mutation refused.
+	ProtectedContexts ContextGlobs `yaml:"protectedContexts,omitempty"`
+	ReadOnlyContexts  ContextGlobs `yaml:"readOnlyContexts,omitempty"`
 }
 
 // Datadog is the logs deep-link setup: the site and one query template per

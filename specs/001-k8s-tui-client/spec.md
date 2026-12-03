@@ -466,6 +466,38 @@ with a guessed URL.
 
 ---
 
+### User Story 23 - Protected and read-only contexts (Priority: P1)
+
+The same keystrokes delete a pod on a development cluster and on production,
+and the confirmation looks the same on both. An operator who switches between
+the two many times a day marks the production contexts as protected: the
+interface shows it at all times, every confirmation names the context, and a
+destructive action there costs one more deliberate gesture — typing the name
+of what is about to go. For audits and incident reviews, a context (or a
+whole session) can be strictly read-only.
+
+**Why this priority**: A destructive action on the wrong cluster is the most
+expensive mistake the tool makes possible, and a confirmation the hand
+answers by reflex does not prevent it.
+
+**Independent Test**: With a context matching `protectedContexts`, delete an
+object: Enter alone does nothing until the object's name is typed. With a
+context matching `readOnlyContexts`, or under `--read-only`, try every admin
+action: each is refused with the reason and the cluster receives no call.
+With neither list set, every flow behaves as before.
+
+**Acceptance Scenarios**:
+
+1. **Given** a context matching a `protectedContexts` glob, **When** it is active, **Then** the header's context chip carries a warning treatment that still reads without color, on the same header line.
+2. **Given** a protected context, **When** the operator confirms a delete, a Helm uninstall or a scale to 0, **Then** Enter is only accepted once the target's name has been typed; a wrong text keeps the modal open and says so; Esc cancels and changes nothing.
+3. **Given** a protected context and a bulk action over N marked rows, **When** the action is destructive, **Then** the operator types N.
+4. **Given** a protected context, **When** the operator confirms a mutation that is not destructive (rolling restart, cordon, suspend, a non-zero scale…), **Then** Enter confirms as before and the modal names the context.
+5. **Given** a context matching a `readOnlyContexts` glob or a session started with `--read-only`, **When** the operator opens the actions palette, **Then** the mutating actions are still listed, marked unavailable with the reason, and selecting one — or pressing the edit key — is refused with that reason before any call to the cluster.
+6. **Given** read-only, **When** the operator asks for a port-forward, **Then** it opens (nothing changes in the cluster); **When** the operator asks for a shell, **Then** it is refused (anything can be changed from inside).
+7. **Given** the two lists are edited in the config file while the client runs, **Then** the change applies at the next reload, including to a confirmation that was already open.
+
+---
+
 ### Edge Cases
 
 - What happens when the cluster is unreachable or the connection drops mid-session? Clear connection status; recover/reconnect without crashing.
@@ -527,6 +559,8 @@ with a guessed URL.
 - **FR-039** *(vNext, owner request 2026-09-04)*: The client MUST provide a deep-link to the operator's external log platform (Datadog): a shortcut and an actions-palette entry that open the OS browser on the platform's log view scoped to the current selection (pod, or workload/namespace level). The destination site and the query template MUST be configurable in the config file (sensible defaults provided). The tool only hands a URL to the browser — it MUST NOT send any data to the platform or proxy its content. When no valid link can be built (unset config, unresolvable selection), the client states it explicitly and never opens a guessed URL.
 - **FR-047** *(owner batch 2026-12-03)*: The list of a custom resource MUST show the printer columns its CustomResourceDefinition declares for the served version, as `kubectl get` does: priority 0 columns by default, priority > 0 columns (kubectl's `-o wide`) available in the column chooser. `date` columns render as an age and sort by the real instant, `integer` and `number` columns sort by value, every cell is filterable like any visible cell, and a value absent from an object renders as an explicit "-" (FR-021). The definition is read once per type and per cluster connection, never per row or per frame. When it cannot be read (forbidden, aggregated API without a CRD) or declares no column, the list keeps the generic columns. Built-in kinds that only had the generic columns (StatefulSet, DaemonSet, ReplicaSet, PodDisruptionBudget, ServiceAccount, StorageClass, NetworkPolicy, EndpointSlice, Event, RoleBinding and ClusterRoleBinding, IngressClass, PriorityClass) get the columns of `kubectl get -o wide`; whatever kubectl does not print by default stays off until chosen. Saved view prefs keep their semantics (FR-025): columns new to a type appear next to a saved arrangement, and custom label and field columns keep working beside them.
 
+- **FR-048**: The operator MUST be able to declare, by glob on the kube context name, which contexts are **protected** and which are **read-only**, and to start a whole session read-only with a launch flag. Both lists are optional; without them nothing changes. (a) A protected context MUST be distinguishable at all times in the header by a treatment that does not rely on color, without adding a header line. Every confirmation modal and value prompt names the context. Destructive actions — delete, bulk delete, Helm uninstall, scale to 0 — MUST require typing the target's name, or the number of targets for a bulk action, before the confirmation is accepted; other mutations keep the FR-012 confirmation. (b) In read-only, every mutating action MUST be refused before any call to the cluster, with a message naming the reason (the flag or the matching glob); the actions palette keeps listing them, marked unavailable. Port-forward stays available (the cluster is not modified); shell is refused (it can modify anything from inside). (c) Every admin action MUST be classified as read, mutating or destructive; an unclassified action is handled as destructive and refused in read-only, and the classification is test-enforced so a new action cannot ship without one. A malformed glob matches every context: a typo fails towards more protection.
+
 ### Key Entities *(include if feature involves data)*
 
 - **Cluster Context**: A named connection to a cluster (cluster + identity). One is active at a time; the operator can switch.
@@ -573,6 +607,8 @@ with a guessed URL.
 - **SC-023** *(vNext)*: On a 100+ node cluster, the topology overview fits the screen without scrolling through pod walls, and the operator reaches any node's pod detail in ≤ 2 interactions with no perceptible freeze (SC-005 scale).
 - **SC-024** *(vNext)*: From a selected pod, the operator reaches the correctly-scoped external log view in 1 interaction; in 100% of unconfigured/unresolvable cases the tool states why instead of opening a wrong URL; the tool itself performs zero network calls to the log platform.
 - **SC-036**: For a custom resource whose CRD declares printer columns, 100% of its priority 0 columns are visible in the list with no configuration, for exactly one CRD read per type and per cluster connection; in 100% of the cases where the CRD cannot be read, the objects are still listed with the generic columns; a list of 5,000 custom objects still sorts and filters with no perceptible delay (SC-005 scale).
+
+- **SC-038**: On a protected context, 100% of destructive actions require the typed name (or count) before any call; in read-only, 100% of mutating actions are refused with zero calls to the cluster and a stated reason; an admin action without a class fails the test suite. With neither list set and no flag, every confirmation flow is unchanged.
 
 ## Assumptions
 

@@ -334,6 +334,39 @@ indexes are `main` (prod) and `dev`, but about 1.6 % of prod logs (k8s
 events, some batch services) sit in another index, so `index:main` would
 hide them.
 
+## Protected and read-only contexts (FR-048)
+
+`protectedContexts` / `readOnlyContexts` (globs on the context name,
+`config.ContextGlobs`) and `--read-only`. All the logic is in
+`internal/ui/guard.go`; the shared files only carry hook lines.
+
+- **Every `actionEntry` id has a class** in `actionClasses` (read, mutating,
+  destructive; `-parent`/`-marked` variants inherit). An id missing there is
+  handled as destructive and refused in read-only, and
+  `TestEveryAdminActionIsClassified` fails with what to add. The test reads
+  the source: write the id as a string literal (or a local variable assigned
+  literals), never a computed string.
+- **The gate is where mutations already pass**: `guardActions` wraps the 'a'
+  palette, then `requestConfirm`, the value prompts (`guardPromptAction`) and
+  the edit flow re-check on their own. A new mutating flow goes through one
+  of them. Wiring a kube call anywhere else bypasses read-only.
+- The typed confirmation asks for the target captured when the palette
+  OPENED (`guardTarget`), not the row under the cursor at Enter: the list
+  refreshes under the modal. For the same reason the mouse does nothing while
+  a confirmation or a value prompt is open.
+- The guard state is recomputed from `m.cfg` on every use (`ctxGuard()`), so
+  the lists hot-reload for free. Do not cache it. `m.posture` is the posture
+  VIEW's viewport, unrelated.
+- A refusal goes to `statusMsg` (`showRefusal`), not `errMsg`: every
+  successful list refresh clears `errMsg`.
+- The typed-confirmation box is an input box: it goes through `input(...)`
+  in `render()` and keeps its field on row `inputCaretRow`. The context line
+  of the modals is added ABOVE the hint line, never above the input.
+- Scale to 0 is destructive only once the value is known: the prompt commit
+  escalates the class, then asks for the typed confirmation.
+- Shell is `classMutating` (anything can be changed from inside), port-forward
+  is `classRead` (the tunnel is local).
+
 ## Testing conventions
 
 - Fakes only: `tests/integration/harness.go` (fake dynamic/clientset —

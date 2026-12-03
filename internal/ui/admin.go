@@ -62,6 +62,7 @@ func (m Model) openActions() (tea.Model, tea.Cmd) {
 		m.statusMsg = "no actions for this selection"
 		return m, nil
 	}
+	entries = m.guardActions(entries) // FR-048: read-only refusal, class and target of each action
 	m.actionList = entries
 	m.actionFor = target
 	m.pickerKind = pickAction
@@ -406,9 +407,13 @@ func (m *Model) forwardsFor(obj model.ResourceObject) []*kube.PortForward {
 // EVERY mutation goes through here or through a value prompt — nothing
 // mutates on a single keypress (FR-012 v3).
 func (m Model) requestConfirm(title string, cmd tea.Cmd) (tea.Model, tea.Cmd) {
+	if m.guardRefuses(title) { // read-only (FR-048)
+		return m, nil
+	}
 	m.confirming = true
 	m.confirmTitle = title
 	m.confirmCmd = cmd
+	m.guardOpenConfirm() // typed confirmation on a protected context
 	return m, nil
 }
 
@@ -427,11 +432,15 @@ func (m Model) confirmModal() string {
 		padTo(m.confirmTitle, inner),
 		m.theme.Faint.Render(padTo("Enter confirm · Esc cancel", inner)),
 	}
+	lines = m.withContextLine(lines, inner)
 	return m.theme.ModalBorder.Render(strings.Join(lines, "\n"))
 }
 
 // handleConfirmKey consumes every key while the confirmation modal is open.
 func (m Model) handleConfirmKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	if m.guardConfirmKey(msg) { // typed confirmation, read-only re-check (FR-048)
+		return m, nil
+	}
 	switch msg.Code {
 	case tea.KeyEnter:
 		cmd := m.confirmCmd
@@ -537,7 +546,7 @@ func (m Model) openForwardPrompt(obj model.ResourceObject) (tea.Model, tea.Cmd) 
 func (m Model) handlePromptKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch act, _ := editText(&m.promptInput, msg); act {
 	case editCommit:
-		action := m.promptAction
+		action := m.guardPromptAction() // FR-048: read-only, scale to 0
 		value := strings.TrimSpace(m.promptInput)
 		m.promptKind, m.promptInput, m.promptAction = promptNone, "", nil
 		if action == nil {
@@ -546,6 +555,7 @@ func (m Model) handlePromptKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return action(&m, value)
 	case editCancel:
 		m.promptKind, m.promptInput, m.promptAction = promptNone, "", nil
+		m.guard.disarm()
 		m.statusMsg = "cancelled — nothing was changed"
 	}
 	return m, nil
@@ -689,6 +699,9 @@ func (m Model) fetchHelmRows() tea.Cmd {
 // startEdit fetches the live object as YAML into a temp file, then hands the
 // terminal to the editor (editOpenMsg → tea.ExecProcess in Update).
 func (m *Model) startEdit() tea.Cmd {
+	if refused := m.guardRefuseCmd("edit"); refused != nil { // read-only (FR-048)
+		return refused
+	}
 	obj, ok := m.selectedObject()
 	if !ok {
 		return nil
@@ -795,6 +808,10 @@ const editorTooFast = 1500 * time.Millisecond
 // patch (never a whole-object Update — see kube.ApplyEditedYAML), naming the
 // touched fields so the operator sees what landed.
 func (m Model) applyEdit(msg editorClosedMsg) tea.Cmd {
+	if refused := m.guardRefuseCmd("edit"); refused != nil { // became read-only while editing
+		_ = os.Remove(msg.path)
+		return refused
+	}
 	cl := m.client
 	return func() tea.Msg {
 		label := msg.t.Kind + "/" + msg.name

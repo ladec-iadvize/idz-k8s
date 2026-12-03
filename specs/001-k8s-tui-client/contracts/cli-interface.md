@@ -25,6 +25,7 @@ No flags → opens the TUI on the operator's current kubeconfig context/namespac
 | `--refresh` | duration | config / 5s | override refresh interval this run | FR-006 |
 | `--no-mouse` | bool | false | disable mouse capture (keyboard-only) | FR-008 |
 | `--no-color` | bool | false (honors `NO_COLOR`) | force plain rendering | FR-022 |
+| `--read-only` | bool | false | refuse every mutating action for the whole session, on any context; the header's context chip is tagged `[read-only]` | FR-048 |
 | `--version` / `-h, --help` | bool | — | print and exit | — |
 
 ## Behavior contract
@@ -34,6 +35,9 @@ No flags → opens the TUI on the operator's current kubeconfig context/namespac
 - v3: mutating operations (edit/scale/delete/restart/cordon/suspend/port-forward,
   Helm rollback/uninstall) exist but each is preceded by an explicit UI
   confirmation; nothing mutates from a single keypress (FR-012 v3).
+- Read-only (`--read-only`, or a context matching `readOnlyContexts`): every
+  mutating action is refused before any call to the cluster, with the reason.
+  Port-forward stays available; shell is refused (FR-048).
 - Unknown resource types, an unreachable/unset Prometheus, limited event
   retention, or a bad config MUST NOT prevent startup; they degrade to defaults /
   "unavailable" states (FR-021, FR-026-analogue).
