@@ -63,8 +63,9 @@ go build -o idz-k8s ./cmd/idz-k8s
 Flags: `--kubeconfig`, `--context`, `-n/--namespace`, `--config`,
 `--prometheus-url`, `--refresh` (seconds), `--theme` (auto/dark/light —
 `auto` follows the terminal background; also persistable as `theme:` in the
-config file), `--no-mouse`, `--no-color`, `--read-only` (refuse every mutating
-action for the session — see [Protected and read-only contexts](#protected-and-read-only-contexts)),
+config file), `--vim` (vim keymap, see [Interaction](#interaction); also
+`vim: true` in the config file), `--no-mouse`, `--no-color`, `--read-only`
+(refuse every mutating action for the session — see [Protected and read-only contexts](#protected-and-read-only-contexts)),
 `--version`, and `--kikoo` (you will know it when you see it 💚).
 
 ## Views
@@ -107,6 +108,17 @@ identically **from every view**.
   every view to all matching namespaces), `c` context, `?` contextual help, `q` quit. `s`/`S` sort
   columns, `Space` marks resources (then `f`/`v`/`z` scope to the selection),
   `w` warnings-only in the timeline, `Space` pauses log follow.
+- **Vim keys** (`--vim`, or `vim: true` in the config file): `j`/`k` move,
+  `l` opens and `h` goes back, `gg`/`G` jump to the top and bottom,
+  `ctrl+d`/`ctrl+u` move half a page, `ctrl+f`/`ctrl+b` a full page — on
+  lists, tables, content views and logs. The two keys they take move to their
+  capital: logs are on `L`, the events kind picker on `K`. Arrows, `Enter`,
+  `Esc`, `PgUp`/`PgDn`, `Home`/`End` keep working, and `?` always lists the
+  keys of the keymap in use. Where `h`/`l` have a left and a right to go to
+  (logs, column chooser) they scroll or reorder, and `Esc` is the way back.
+  Letters typed in a filter, a prompt or a type-to-filter picker are text;
+  the `ctrl` motions still move a picker's list. Without the option the
+  default keys are unchanged.
 - **Customizable views**: `C` opens the column chooser (Space shows/hides,
   `←`/`→` reorders — per resource type), including **custom fields**: a label
   key (`app`, `team`) or any object field by dot path (`.status.podIP`,
@@ -172,6 +184,14 @@ events, failures, topology, posture) follows the pattern.
 `:deploy`, `Enter` on the deployment: its pods appear, terminate and turn
 ready in real time (watch-driven, ~4 fps). `Esc` returns to the deployments.
 
+**Browse with vim keys**
+Start with `idz-k8s --vim` (or put `vim: true` in the config file).
+`:deploy` `Enter`, then `j`/`k` to a deployment, `l` to its pods, `l` to a
+pod's containers, `l` to the logs. There `k` or `ctrl+u` scroll back (and
+pause the follow), `gg` goes to the first line, `G` back to the tail, `h`/`l`
+scroll long lines sideways. `Esc` leaves the logs, then `h` `h` walks back up
+to the deployments. `L` opens the logs straight from a list.
+
 **Find text anywhere**
 `/` behaves the same everywhere: on row views it filters (the committed query
 stays visible as a header chip); on content views (describe/YAML, logs, Helm
@@ -234,6 +254,7 @@ schemaVersion: 1
 refreshIntervalSeconds: 5
 prometheusURL: ""          # optional override
 theme: auto
+vim: false                 # true = vim keymap, same as --vim
 lastContext: dev-main      # restored on startup
 lastNamespace: ""          # "" = all namespaces (the default scope)
 lastType: apps/v1/deployments

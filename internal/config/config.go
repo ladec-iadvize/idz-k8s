@@ -64,6 +64,8 @@ type Config struct {
 	// actions, or every mutation refused.
 	ProtectedContexts ContextGlobs `yaml:"protectedContexts,omitempty"`
 	ReadOnlyContexts  ContextGlobs `yaml:"readOnlyContexts,omitempty"`
+	// Vim selects the vim keymap at startup, like the --vim flag (FR-038).
+	Vim bool `yaml:"vim,omitempty"`
 }
 
 // Datadog is the logs deep-link setup: the site and one query template per

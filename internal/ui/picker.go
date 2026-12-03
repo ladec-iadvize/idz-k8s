@@ -86,6 +86,12 @@ func (m Model) handlePickerKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// Column chooser: Space toggles, ←/→ reorders; no type-to-filter (and no
 	// key may leak to global shortcuts while the chooser is open).
 	if m.pickerKind == pickColumns {
+		if m.vim.on { // nothing is typed here: hjkl, gg and G are motions
+			var done bool
+			if msg, done = m.vimKey(msg); done {
+				return m, nil
+			}
+		}
 		switch msg.Code {
 		case tea.KeySpace:
 			m.toggleColItem(m.pickerWin.cursor)

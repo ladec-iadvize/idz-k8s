@@ -160,9 +160,11 @@ layer never talks to a data source directly; it consumes `model`.
 
 ## vNext batch (specified 2026-09-04 — open, see tasks.md Phases N1–N5)
 
-- **Vim mode (FR-038)**: a second keymap in `internal/ui/keys/` selected by a
-  launch flag; no new dependency. The default keymap must stay byte-identical
-  without the flag; `TestEveryBindingHasHelp` extends to both maps.
+- **Vim mode (FR-038, shipped)**: a second keymap in `internal/ui/keys/`
+  selected by `--vim` or `vim: true`; no new dependency. The motions are not
+  KeyMap bindings: `internal/ui/vim.go` turns them into the canonical keys
+  the handlers already know, after the typing modes. The default keymap stays
+  byte-identical without the flag; `TestEveryBindingHasHelp` covers both maps.
 - **Topology rework (FR-013 vNext)**: pressure heatmap/grid + collapsed nodes +
   observed usage. Adds per-node/per-pod usage to the topology fetch (existing
   Prometheus layer, D5 constraints apply — bounded queries, explicit

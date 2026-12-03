@@ -118,6 +118,8 @@ func TestConfigSchemaIsAllowlisted(t *testing.T) {
 		// Globs on kube context NAMES (FR-048): which contexts are
 		// protected or read-only. Names, never credentials.
 		"ProtectedContexts": true, "ReadOnlyContexts": true,
+		// Vim is a boolean: which keymap to start with (FR-038).
+		"Vim": true,
 	}
 	tp := reflect.TypeOf(config.Config{})
 	for i := 0; i < tp.NumField(); i++ {

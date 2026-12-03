@@ -26,6 +26,7 @@ No flags → opens the TUI on the operator's current kubeconfig context/namespac
 | `--no-mouse` | bool | false | disable mouse capture (keyboard-only) | FR-008 |
 | `--no-color` | bool | false (honors `NO_COLOR`) | force plain rendering | FR-022 |
 | `--read-only` | bool | false | refuse every mutating action for the whole session, on any context; the header's context chip is tagged `[read-only]` | FR-048 |
+| `--vim` | bool | config `vim` / false | vim keymap for this run (hjkl, gg/G, ctrl+d/u/f/b); `--vim=false` overrides `vim: true` from the file. The flag never rewrites the file | FR-038 |
 | `--version` / `-h, --help` | bool | — | print and exit | — |
 
 ## Behavior contract

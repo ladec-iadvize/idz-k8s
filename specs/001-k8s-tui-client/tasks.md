@@ -443,8 +443,8 @@ Task: "TUI launch→list→detail→logs + secret masking in tests/tui/inspect_t
 
 ### Phase N1: Vim mode behind a launch option (FR-038, US3)
 
-- [ ] T107 [US3] Launch option (e.g. `--vim` cobra flag, optionally mirrored in the config file) selecting a full vim keymap in `internal/ui/keys/`: hjkl (l = open/right, h = back), gg/G top/bottom, ctrl+d/ctrl+u half-page, ctrl+f/ctrl+b page; every displaced default (starting with 'l' = logs) gets an explicit vim-mode alternative; `screenKeymap()` and the help overlay follow the ACTIVE keymap
-- [ ] T108 [P] [US3] Tests: `TestEveryBindingHasHelp` covers BOTH keymaps; a regression test proving the default keymap is unchanged without the option (SC-022); typing modes still swallow keys before global shortcuts in vim mode; manual check that `EDITOR=vim` suspends/resumes cleanly in the 'e' flow
+- [x] T107 [US3] `--vim` flag mirrored by `vim: true` in the config file, selecting the vim keymap of `internal/ui/keys/vim.go`: hjkl (l = open/right, h = back/left), gg/G top/bottom, ctrl+d/ctrl+u half-page, ctrl+f/ctrl+b page, resolved in one place after the typing modes (`internal/ui/vim.go`); displaced defaults move to their capital (logs `l` → `L`, events kind `k` → `K`); `screenKeymap()`, the footer and the help overlay follow the ACTIVE keymap, per surface (browse, sideways, typing)
+- [x] T108 [P] [US3] Tests: `TestEveryBindingHasHelp` covers BOTH keymaps and the motions; `TestDefaultKeymapUntouchedByVim` + `TestDefaultKeymapUnchangedWithoutVim` prove the default keymap is unchanged without the option (SC-022); `TestVimLosesNoCapability`; `TestVimTypingModesTypeText` sweeps every typing mode and `TestVimNeverConfirmsAMutation` the confirmation modal; motions on every table and content view, the gg chord (timeout, cancel, no leak into a field), the help per surface. `EDITOR=vim` in the 'e' flow was checked by reading the code (`tea.Exec` hands the terminal over; vim is not a GUI editor, so no wait flag is added — `TestEditorCommandForcesWaitOnGUIEditors`), not run by hand
 
 ### Phase N2: Topology rework (FR-013 vNext, US4 — all three directions)
 

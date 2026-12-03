@@ -39,6 +39,7 @@ func main() {
 		loginCmd      string
 		noLogin       bool
 		readOnly      bool
+		vimKeys       bool
 	)
 
 	root := &cobra.Command{
@@ -118,6 +119,9 @@ func main() {
 			if themeFlag != "" {
 				cfg.Theme = themeFlag // session override; persisted prefs untouched
 			}
+			if !cmd.Flags().Changed("vim") {
+				vimKeys = cfg.Vim // the flag wins both ways; the file is never rewritten by it
+			}
 			m := ui.New(client, cfg, kubeconfig,
 				ui.WithMetrics(mc),
 				ui.WithHelm(helm.New(kubeconfig, ctxToUse)),
@@ -127,6 +131,7 @@ func main() {
 				ui.WithTheme(theme.ForName(cfg.Theme)),
 				ui.WithKikoo(kikoo),
 				ui.WithReadOnly(readOnly),
+				ui.WithVim(vimKeys),
 			)
 			if noColor {
 				// Same path as the NO_COLOR env convention — Bubble Tea reads
@@ -155,6 +160,7 @@ func main() {
 	f.StringVar(&loginCmd, "login-cmd", "", "command run when credentials are expired (default: derived from the kubeconfig's AWS profile, e.g. 'aws sso login --sso-session …')")
 	f.BoolVar(&noLogin, "no-login", false, "never run a login command automatically")
 	f.BoolVar(&readOnly, "read-only", false, "refuse every mutating action for the whole session, on any context")
+	f.BoolVar(&vimKeys, "vim", false, "vim keymap: hjkl, gg/G, ctrl+d/u/f/b (logs move to L); same as 'vim: true' in the config file")
 
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
