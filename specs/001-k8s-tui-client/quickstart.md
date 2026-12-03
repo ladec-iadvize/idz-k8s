@@ -33,7 +33,7 @@ Each maps to a v1 user story / acceptance criteria in [spec.md](./spec.md).
 ### V1 — Inspection (US1, SC-001/SC-002/SC-006)
 1. Launch; confirm context, namespace, and a resource list appear.
 2. Select a pod, `Enter` → details (status, metadata, events).
-3. `l` → live logs (pause/scroll/filter); `L` → merged logs across a workload's pods.
+3. `l` → live logs (pause/scroll/filter); `L` → merged logs across a workload's pods. In the logs: `p` → the previous terminated instance (or an explicit "no previous instance"), `t` → time window, `T` → timestamps, `Ctrl+S` → save to a file (FR-042).
 4. Search the whole interface for any create/edit/delete/scale/exec affordance → **none exists**.
 **Expected**: pod detail < 15 s; logs ≤ 3 interactions; admin actions (v3) only via 'a'/'e' and always behind a confirmation.
 

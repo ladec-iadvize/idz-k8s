@@ -40,7 +40,7 @@ records the interaction rules and the stable core bindings, not every key.
 | (confirmation modal) | `Enter` confirms, `Esc` cancels, every other key is swallowed and the mouse does nothing. On a protected context (FR-048) a destructive action turns the modal into an input: the target's name — or the number of targets for a bulk action — must be typed before `Enter` is accepted |
 | (read-only, FR-048) | `a` still lists the mutating actions, marked unavailable with the reason; selecting one, or pressing `e`, is refused before any call. No key is added or changed |
 
-## Logs view (FR-005)
+## Logs view (FR-005, FR-042)
 
 | Key | Action |
 |-----|--------|
@@ -48,6 +48,14 @@ records the interaction rules and the stable core bindings, not every key.
 | `←`/`→` | Scroll long lines sideways |
 | `M` | Insert a stream separator (redrawn at current width) |
 | `Ctrl+L` | Clear the visible buffer (never stops the stream) |
+| `p` | Switch between the current instance and the PREVIOUS terminated one (reloads the stream; explicit state when there is none; per pod in a merged view) |
+| `t` | Cycle the time window (5m/15m/1h/all) — reloads the stream from that point |
+| `T` | Show/hide the API's timestamps (render only, never reloads the stream) |
+| `Ctrl+S` | Save the buffer as displayed, without ANSI, to `<namespace>_<object>_<time>.log` in the current directory |
+
+`p`, `t` and `T` are also the three chips of the line above the log viewport
+(`instance:[…]`, `window:[…]`, `ts:[…]`): clicking a chip is pressing its key.
+`p` and `T` mean this in the logs view only.
 
 ## Events timeline (FR-014)
 

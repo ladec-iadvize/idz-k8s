@@ -77,6 +77,7 @@ config file), `--vim` (vim keymap, see [Interaction](#interaction); also
 | `y` / `d` | YAML view / describe (conditions + the object's events, messages in full; Services show their backends). Secret values are **masked**; `x` on a Secret's detail reveals/hides them |
 | `l` | Live logs — on a workload: **merged logs of all its pods**, color-coded per pod; in the containers view: that container's logs |
 | in logs: `w` / `←` `→` / `ctrl+l` / `M` | `w` folds long lines onto the next line (wrap); `←`/`→` shift the view sideways 20 columns at a time when wrapping is off; **`ctrl+l` clears what is buffered** (the stream keeps running); **`M` inserts a timestamped separator** — mark the stream, trigger something, read only what came after. `Space` pauses the follow, `End` resumes at the tail |
+| in logs: `p` / `t` / `T` / `ctrl+s` | **`p` shows the previous instance** of the container — what it printed before it died (`kubectl logs --previous`), with why and when it ended; a pod that never restarted says "no previous instance", and on a workload each pod answers for itself. **`t` cycles a time window** (5m / 15m / 1h / all) and reloads the stream from there. **`T` shows the timestamps** (the API's, in local time) without reloading anything. **`ctrl+s` saves the buffer** as displayed, without colors, to `<namespace>_<object>_<time>.log` in the current directory. Lines that declare a warning or error level are colored. The line above the logs shows the instance, the window, the timestamps (three clickable chips), how many lines are loaded and since when |
 | `D` | **Open the selection's logs in Datadog** (browser): a pod → that pod; a Deployment/StatefulSet/DaemonSet/Job/CronJob → all its pods; a namespace → the whole namespace. Also in the `a` palette (`datadog`, and `datadog-parent` inside a drilled list). idz-k8s only builds the URL — it never calls Datadog; your browser session does the login. No browser (SSH)? The URL is shown to copy |
 | `a` | **Actions palette** (admin): the actions the selection supports — scale, rolling restart, port-forward, **shell into the pod** (bash, sh fallback), cordon/uncordon, suspend/resume, **trigger a CronJob now**, edit, delete; Helm releases get rollback/uninstall. Mark several rows with `Space` and the palette adds **bulk actions** on the whole marked set — scale to one replica count, rolling restart, cordon/uncordon, suspend/resume, delete. Every mutation asks for confirmation (`Enter` confirm · `Esc` cancel) and the modal names the context. On a **protected context** the destructive ones ask you to type the target's name; on a **read-only** one the mutating actions stay listed, marked unavailable with the reason |
 | `e` | Edit the selection's YAML in `$KUBE_EDITOR`/`$EDITOR`. **Save, then close the file/tab** — the edit is applied when the editor releases it, as a patch of what you changed (concurrent changes to other fields survive). GUI editors get `--wait` added automatically; an unchanged file sends nothing |
@@ -215,6 +216,19 @@ make it permanent for those contexts. The header chip is tagged
 `[read-only]`; `a` still lists every verb, the mutating ones marked
 `✗ unavailable: read-only (…)`. Selecting one, or pressing `e`, prints the
 reason on the status line and sends nothing to the cluster.
+
+**Read what a crashed pod printed**
+1. `:po`, find the pod whose RESTARTS cell names a reason, `l` (or `Enter` then
+   `l` on the container that restarted)
+2. `p`: the logs of the instance that died replace the live ones — the line
+   above them says `instance:[previous ▾]` and why and when it ended
+3. `T` to see when each line was printed; `t` to keep only the last 5m, 15m
+   or 1h; `/` to search
+4. `ctrl+s` writes what you see to a `.log` file in the directory idz-k8s was
+   started from (the status line shows the path); `p` returns to the live logs
+
+On a Deployment, `l` then `p` reads the previous instance of every pod that
+has one and names the pods that have none.
 
 **Reveal a Secret**
 `:secret`, then `Enter` (or `y`) to open its YAML: values are masked; `x`

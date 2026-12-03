@@ -148,6 +148,8 @@ type Model struct {
 	// them on one line and shift the view sideways.
 	logWrap    bool
 	logHOffset int // horizontal offset in display cells; 0 = column 0
+	// Previous instance, time window, timestamps, severity (FR-042).
+	logx logsExtra
 
 	// Detail usage panel (pods) and top-consumers view.
 	detailObj            model.ResourceObject
@@ -650,32 +652,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(cmds...)
 
 	case logLineMsg:
-		if msg.Err != nil {
-			m.errMsg = msg.Err.Error()
-		} else if msg.Text != "" {
-			line := msg.Text
-			if msg.Pod != "" {
-				// Merged multi-pod stream: color-code each pod's prefix so
-				// interleaved lines are attributable at a glance.
-				line = theme.PodPrefix(msg.Pod).Render("["+msg.Pod+"]") + " " + msg.Text
-			}
-			// Accumulate in a real buffer — NEVER in the viewport's rendered
-			// View(), which is windowed/padded and destroys the content.
-			m.logBuf = append(m.logBuf, line)
-			if len(m.logBuf) > logBufMax {
-				m.logBuf = m.logBuf[len(m.logBuf)-logBufMax:]
-			}
-			// Re-render from the buffer so the wrap/offset mode applies to
-			// lines arriving live too (never append the raw line).
-			m.renderLogs()
-			if !m.logPaused {
-				m.logsView.GotoBottom()
-			}
-		}
-		if !msg.Done {
-			return m, m.nextLogLine()
-		}
-		return m, nil
+		return m.onLogBatch(logBatchMsg{gen: m.logx.gen, lines: []kube.LogLine{kube.LogLine(msg)}})
+
+	case logBatchMsg:
+		return m.onLogBatch(msg)
 
 	case metricsMsg:
 		// Silent: where metrics come from is an implementation detail. The
@@ -1548,6 +1528,8 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			m.renderEvents()
 		}
 		return m, nil
+	case screenLogs:
+		return m.handleLogsClick(ev.X, ev.Y)
 	default:
 		return m.delegate(msg)
 	}
@@ -1670,7 +1652,7 @@ func (m *Model) layout() {
 	m.detail.SetWidth(m.width)
 	m.detail.SetHeight(bodyH)
 	m.logsView.SetWidth(m.width)
-	m.logsView.SetHeight(bodyH)
+	m.logsView.SetHeight(bodyH - logsHeaderH)
 	m.usageWin.SetHeight(bodyH - 1) // -1: the usage table's own header
 	m.diag.SetWidth(m.width)
 	m.diag.SetHeight(bodyH)
@@ -1705,7 +1687,7 @@ func (m Model) bodyView(sc screen) string {
 	case screenDetail:
 		return m.detail.View()
 	case screenLogs:
-		return m.logsView.View()
+		return m.logsBody()
 	case screenTop:
 		return m.usageListView()
 	case screenDiag:
@@ -2252,9 +2234,10 @@ func (m Model) defaultScreenKeymap() keymapView {
 		}
 	case screenLogs:
 		return keymapView{
-			short: []key.Binding{k.Up, k.Down, k.Pause, k.Wrap, k.ClearLogs, k.Separator, k.Filter, k.Back, k.Quit},
+			short: []key.Binding{k.Pause, k.Previous, k.Scale, k.Timestamps, k.SaveLogs, k.Help, k.Back, k.Quit},
 			full: [][]key.Binding{nav,
 				{k.Pause, k.End, k.Wrap, k.ScrollLeft, k.ScrollRight},
+				{k.Previous, k.Scale, k.Timestamps, k.SaveLogs},
 				{k.ClearLogs, k.Separator, k.Filter, k.SearchNext, k.SearchPrev},
 				{k.Back, k.Help, k.Quit}},
 		}
