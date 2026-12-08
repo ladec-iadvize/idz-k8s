@@ -5,20 +5,20 @@
 class IdzK8s < Formula
   desc "Kubernetes overview, debugging & admin TUI"
   homepage "https://github.com/ladec-iadvize/idz-k8s"
-  version "3.20.0"
+  version "3.21.0"
 
   on_macos do
     if Hardware::CPU.intel?
-      url "https://github.com/ladec-iadvize/idz-k8s/releases/download/v3.20.0/idz-k8s_3.20.0_darwin_amd64.tar.gz"
-      sha256 "8c76d517d76f4df24b5ffc385bd4763d5ce864b3a0722fffe0371e288eff175f"
+      url "https://github.com/ladec-iadvize/idz-k8s/releases/download/v3.21.0/idz-k8s_3.21.0_darwin_amd64.tar.gz"
+      sha256 "498073426b54c955f42fbda1022716ee51f5edec479e180e490200dfe8413602"
 
       define_method(:install) do
         bin.install "idz-k8s"
       end
     end
     if Hardware::CPU.arm?
-      url "https://github.com/ladec-iadvize/idz-k8s/releases/download/v3.20.0/idz-k8s_3.20.0_darwin_arm64.tar.gz"
-      sha256 "22b398fb5f9819bbbc04f01a8622ad48ac26075fe43180327b9ab25513620fb1"
+      url "https://github.com/ladec-iadvize/idz-k8s/releases/download/v3.21.0/idz-k8s_3.21.0_darwin_arm64.tar.gz"
+      sha256 "433612abee2b425057e9b45dcfe70ac5feddd31b2a4e5bdc71c48c0f3eefde9d"
 
       define_method(:install) do
         bin.install "idz-k8s"
@@ -28,15 +28,15 @@ class IdzK8s < Formula
 
   on_linux do
     if Hardware::CPU.intel? && Hardware::CPU.is_64_bit?
-      url "https://github.com/ladec-iadvize/idz-k8s/releases/download/v3.20.0/idz-k8s_3.20.0_linux_amd64.tar.gz"
-      sha256 "9ed7cbe9a0850a89ba7398cf1c97809d935a2b7613952c1a8d735cdabaf667d2"
+      url "https://github.com/ladec-iadvize/idz-k8s/releases/download/v3.21.0/idz-k8s_3.21.0_linux_amd64.tar.gz"
+      sha256 "0eb964b945747aa3c2b9858ca273c50c1b18f95fa0afa2c901ab872cd32f5cf4"
       define_method(:install) do
         bin.install "idz-k8s"
       end
     end
     if Hardware::CPU.arm? && Hardware::CPU.is_64_bit?
-      url "https://github.com/ladec-iadvize/idz-k8s/releases/download/v3.20.0/idz-k8s_3.20.0_linux_arm64.tar.gz"
-      sha256 "5477b2bd74d936c3a658a831680ed8bcef1f78d0765651a84fe14361937d97b9"
+      url "https://github.com/ladec-iadvize/idz-k8s/releases/download/v3.21.0/idz-k8s_3.21.0_linux_arm64.tar.gz"
+      sha256 "f64f0cba51b37c282f2a7791c29c6674a40dd1c7d9caafb84569e9c9d57bceea"
       define_method(:install) do
         bin.install "idz-k8s"
       end
