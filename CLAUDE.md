@@ -348,6 +348,12 @@ request 2026-11-09). Never pre-fill the field with the previous term — it
 forced erasing before typing a new one. Any new '/' input gets a
 `recallSlot` and passes its ghost to `inputModal`.
 
+A paste (`tea.PasteMsg`, owner request 2026-12-08) goes to the open typing
+mode through `handlePaste` (internal/ui/paste.go), flattened to one line
+(`pasteText`). It never goes through `handleKey`, so a pasted "q" is text,
+and it is ignored with no input open and in the typed confirmation. A new
+typing mode gets a case in `handlePaste` too.
+
 ## Logs: previous instance, timestamps, window, severity, save (FR-042)
 
 `internal/ui/logsplus.go` holds the state (`m.logx`) and `internal/kube/logs.go`
